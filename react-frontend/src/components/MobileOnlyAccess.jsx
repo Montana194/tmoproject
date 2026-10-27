@@ -19,12 +19,21 @@ export default function MobileOnlyAccess() {
     }
   }
 
-  return <main className="empty">
-    <h1>Mobile app access only</h1>
-    <p>TMO officer accounts can only access the TrafficGuard mobile app. This web portal is for administrators.</p>
-    {error && <p className="error" role="alert">{error}</p>}
-    <button className="button primary" onClick={logout} disabled={busy}>
-      {busy ? 'Signing out…' : 'Sign out'}
-    </button>
-  </main>;
+  return (
+    <main className="empty">
+      <h1>Mobile App Access Only</h1>
+      <p>
+        Field Officer accounts are authorized exclusively for the TrafficGuard field enforcement
+        mobile application. This web portal is restricted to municipal administrators.
+      </p>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button className="button primary" onClick={logout} disabled={busy}>
+        {busy ? 'Signing out…' : 'Sign out'}
+      </button>
+    </main>
+  );
 }

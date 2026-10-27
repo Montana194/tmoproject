@@ -12,10 +12,34 @@ const fields = [
 ];
 
 export const DEFAULT_OFFICERS = [
-  { id: 1, name: 'SPO1 Juan Dela Cruz', email: 'officer.delacruz@trafficguard.local', role: 'officer', created_at: '2026-10-15T08:00:00.000000Z' },
-  { id: 2, name: 'PO3 Maria Santos', email: 'officer.santos@trafficguard.local', role: 'officer', created_at: '2026-10-16T09:30:00.000000Z' },
-  { id: 3, name: 'PO2 Ricardo Dalisay', email: 'officer.dalisay@trafficguard.local', role: 'officer', created_at: '2026-10-18T10:15:00.000000Z' },
-  { id: 4, name: 'PO1 Pedro Penduko', email: 'officer.penduko@trafficguard.local', role: 'officer', created_at: '2026-10-20T14:45:00.000000Z' },
+  {
+    id: 1,
+    name: 'SPO1 Juan Dela Cruz',
+    email: 'officer.delacruz@trafficguard.local',
+    role: 'officer',
+    created_at: '2026-10-15T08:00:00.000000Z',
+  },
+  {
+    id: 2,
+    name: 'PO3 Maria Santos',
+    email: 'officer.santos@trafficguard.local',
+    role: 'officer',
+    created_at: '2026-10-16T09:30:00.000000Z',
+  },
+  {
+    id: 3,
+    name: 'PO2 Ricardo Dalisay',
+    email: 'officer.dalisay@trafficguard.local',
+    role: 'officer',
+    created_at: '2026-10-18T10:15:00.000000Z',
+  },
+  {
+    id: 4,
+    name: 'PO1 Pedro Penduko',
+    email: 'officer.penduko@trafficguard.local',
+    role: 'officer',
+    created_at: '2026-10-20T14:45:00.000000Z',
+  },
 ];
 
 const STORAGE_KEY = 'trafficguard_officers_cache';
@@ -43,7 +67,9 @@ export function saveCachedOfficers(officers) {
 
 export function filterAndPaginateOfficers(items, search = '', page = 1, perPage = 15) {
   const q = (search || '').trim().toLowerCase();
-  const filtered = items.filter(o => !q || o.name?.toLowerCase().includes(q) || o.email?.toLowerCase().includes(q));
+  const filtered = items.filter(
+    o => !q || o.name?.toLowerCase().includes(q) || o.email?.toLowerCase().includes(q)
+  );
   const total = filtered.length;
   const last_page = Math.max(1, Math.ceil(total / perPage));
   const current_page = Math.min(Math.max(1, page), last_page);
@@ -96,7 +122,12 @@ export default function Officers() {
             if (apiData && Array.isArray(apiData.data) && apiData.data.length > 0) {
               setData(apiData);
               saveCachedOfficers(apiData.data);
-            } else if (apiData && Array.isArray(apiData.data) && apiData.data.length === 0 && !search) {
+            } else if (
+              apiData &&
+              Array.isArray(apiData.data) &&
+              apiData.data.length === 0 &&
+              !search
+            ) {
               const cached = getCachedOfficers();
               setData(filterAndPaginateOfficers(cached, search, page));
             } else {
@@ -141,7 +172,10 @@ export default function Officers() {
       const response = await createOfficer(clean);
       setSuccess(`${response.data.data.name} was added as a TMO officer with mobile app access only.`);
       const cached = getCachedOfficers();
-      saveCachedOfficers([response.data.data, ...cached.filter(o => o.id !== response.data.data.id)]);
+      saveCachedOfficers([
+        response.data.data,
+        ...cached.filter(o => o.id !== response.data.data.id),
+      ]);
       closeForm();
       setSearch('');
       setPage(1);
@@ -171,102 +205,179 @@ export default function Officers() {
     }
   }
 
-  return <>
-    <div className="page-heading">
-      <div>
-        <div className="eyebrow">OFFICER MANAGEMENT</div>
-        <h1>TMO officers</h1>
-        <p className="muted">Create officer accounts for access to the TrafficGuard mobile app.</p>
-      </div>
-      {!showForm && <button className="button primary" onClick={() => { setShowForm(true); setSuccess(''); }}>+ Add TMO officer</button>}
-    </div>
-    {success && <div className="success" role="status">{success}</div>}
-    {showForm && <form className="panel driver-form" onSubmit={submit} noValidate>
-      <div className="panel-heading">
+  return (
+    <>
+      <div className="page-heading">
         <div>
-          <h2>Add TMO officer</h2>
-          <p className="muted">All fields are required. This account cannot sign in to the administrator web portal.</p>
+          <div className="eyebrow">OFFICER MANAGEMENT</div>
+          <h1>TMO Officers</h1>
+          <p className="muted">
+            Manage field officer accounts authorized for the TrafficGuard mobile ticketing application.
+          </p>
         </div>
-      </div>
-      {formError && <div className="error" role="alert">{formError}</div>}
-      <div className="form-grid">
-        {fields.map(([key, label, type, autoComplete, maxLength]) => <div key={key}>
-          <label htmlFor={`officer-${key}`}>{label}</label>
-          <input
-            id={`officer-${key}`}
-            type={type}
-            autoComplete={autoComplete}
-            maxLength={maxLength}
-            minLength={type === 'password' ? 8 : undefined}
-            required
-            disabled={busy}
-            value={values[key]}
-            aria-invalid={!!errors[key]}
-            aria-describedby={errors[key] ? `officer-${key}-error` : key === 'password' ? 'officer-password-help' : undefined}
-            onChange={event => setValues({ ...values, [key]: event.target.value })}
-          />
-          {key === 'password' && !errors[key] && <small className="muted" id="officer-password-help">Use at least 8 characters.</small>}
-          {errors[key] && <small className="field-error" id={`officer-${key}-error`}>{[].concat(errors[key]).join(' ')}</small>}
-        </div>)}
-      </div>
-      <div className="form-actions">
-        <button className="button secondary" type="button" disabled={busy} onClick={closeForm}>Cancel</button>
-        <button className="button primary" disabled={busy}>{busy ? 'Creating officer…' : 'Create officer'}</button>
-      </div>
-    </form>}
-    <section className="panel" aria-label="TMO officer accounts">
-      <div className="filters">
-        <div className="search-field">
-          <label htmlFor="officer-search">Search officers</label>
-          <input id="officer-search" type="search" placeholder="Search name or email address…" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-        </div>
-      </div>
-      {listError && (
-        <div className="error" role="alert" style={{ marginBottom: '1.25rem' }}>
-          {listError}{' '}
-          <button className="button secondary" type="button" onClick={() => setRefresh(value => value + 1)}>
-            Try again
+        {!showForm && (
+          <button
+            className="button primary"
+            onClick={() => {
+              setShowForm(true);
+              setSuccess('');
+            }}
+          >
+            + Add TMO officer
           </button>
+        )}
+      </div>
+      {success && (
+        <div className="success" role="status">
+          {success}
         </div>
       )}
-      {loading && !data ? (
-        <div className="empty" role="status">Loading officers…</div>
-      ) : !data?.data?.length ? (
-        <div className="empty">
-          <h3>No officers found</h3>
-          <p>{search ? 'Try another name or email address.' : 'Add a TMO officer to create a mobile app account.'}</p>
+      {showForm && (
+        <form className="panel driver-form" onSubmit={submit} noValidate>
+          <div className="panel-heading">
+            <div>
+              <h2>Add TMO officer</h2>
+              <p className="muted">
+                All fields are required. This account cannot sign in to the administrator web portal.
+              </p>
+            </div>
+          </div>
+          {formError && (
+            <div className="error" role="alert">
+              {formError}
+            </div>
+          )}
+          <div className="form-grid">
+            {fields.map(([key, label, type, autoComplete, maxLength]) => (
+              <div key={key}>
+                <label htmlFor={`officer-${key}`}>{label}</label>
+                <input
+                  id={`officer-${key}`}
+                  type={type}
+                  autoComplete={autoComplete}
+                  maxLength={maxLength}
+                  minLength={type === 'password' ? 8 : undefined}
+                  required
+                  disabled={busy}
+                  value={values[key]}
+                  aria-invalid={!!errors[key]}
+                  aria-describedby={
+                    errors[key]
+                      ? `officer-${key}-error`
+                      : key === 'password'
+                      ? 'officer-password-help'
+                      : undefined
+                  }
+                  onChange={event => setValues({ ...values, [key]: event.target.value })}
+                />
+                {key === 'password' && !errors[key] && (
+                  <small className="muted" id="officer-password-help">
+                    Use at least 8 characters.
+                  </small>
+                )}
+                {errors[key] && (
+                  <small className="field-error" id={`officer-${key}-error`}>
+                    {[].concat(errors[key]).join(' ')}
+                  </small>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="form-actions">
+            <button className="button secondary" type="button" disabled={busy} onClick={closeForm}>
+              Cancel
+            </button>
+            <button className="button primary" disabled={busy}>
+              {busy ? 'Creating officer…' : 'Create officer'}
+            </button>
+          </div>
+        </form>
+      )}
+      <section className="panel" aria-label="TMO officer accounts">
+        <div className="filters">
+          <div className="search-field">
+            <label htmlFor="officer-search">Search Officers</label>
+            <input
+              id="officer-search"
+              type="search"
+              placeholder="Search by officer name or official email address…"
+              value={search}
+              onChange={event => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
         </div>
-      ) : (
-        <>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Officer</th>
-                  <th>Email address</th>
-                  <th>Access</th>
-                  <th>Added</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.data.map(officer => (
-                  <tr key={officer.id}>
-                    <td><strong>{officer.name}</strong></td>
-                    <td>{officer.email}</td>
-                    <td><span className="badge green">Mobile app only</span></td>
-                    <td>{officer.created_at ? new Date(officer.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td>
+        {listError && (
+          <div className="error" role="alert" style={{ marginBottom: '1.25rem' }}>
+            {listError}{' '}
+            <button
+              className="button secondary"
+              type="button"
+              onClick={() => setRefresh(value => value + 1)}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+        {loading && !data ? (
+          <div className="empty" role="status">
+            Loading officers…
+          </div>
+        ) : !data?.data?.length ? (
+          <div className="empty">
+            <h3>No officers found</h3>
+            <p>
+              {search
+                ? 'No officer records match your search criteria.'
+                : 'Add a TMO officer to create a mobile app account.'}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Officer Name</th>
+                    <th>Email Address</th>
+                    <th>Access Scope</th>
+                    <th>Date Enrolled</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination data={data} onPage={setPage} />
-          <div className="table-footer">
-            {data.total} matching officer{data.total === 1 ? '' : 's'}
-            {listError ? ' (showing cached/offline officers)' : ''}
-          </div>
-        </>
-      )}
-    </section>
-  </>;
+                </thead>
+                <tbody>
+                  {data.data.map(officer => (
+                    <tr key={officer.id}>
+                      <td>
+                        <strong>{officer.name}</strong>
+                      </td>
+                      <td>{officer.email}</td>
+                      <td>
+                        <span className="badge green">Mobile app only</span>
+                      </td>
+                      <td>
+                        {officer.created_at
+                          ? new Date(officer.created_at).toLocaleDateString('en-PH', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })
+                          : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination data={data} onPage={setPage} />
+            <div className="table-footer">
+              {data.total} registered officer{data.total === 1 ? '' : 's'}
+              {listError ? ' (showing cached/offline officers)' : ''}
+            </div>
+          </>
+        )}
+      </section>
+    </>
+  );
 }
