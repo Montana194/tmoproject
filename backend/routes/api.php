@@ -1,0 +1,60 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DriverController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\OfficerController;
+use App\Http\Controllers\MobileAuthController;
+use App\Http\Controllers\TicketController;
+use App\Http\Controllers\OperationsController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('web')->group(function () {
+    Route::post('/officer/login', [AuthController::class, 'officerLogin'])->middleware('throttle:5,1')->name('officer.login');
+    Route::prefix('officer')->middleware(['auth:web', 'role:officer'])->group(function () {
+        Route::get('/user', fn (Request $request) => response()->json(['data' => $request->user()]));
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::get('/dashboard', [OperationsController::class, 'mobileDashboard']);
+        Route::get('/drivers', [DriverController::class, 'index']);
+        Route::post('/drivers', [DriverController::class, 'store'])->middleware('throttle:30,1');
+        Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
+        Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
+        Route::get('/tickets', [TicketController::class, 'index']);
+        Route::post('/tickets', [TicketController::class, 'store'])->middleware('throttle:30,1');
+    });
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login');
+    Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+});
+Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
+    Route::get('/user', fn (Request $request) => response()->json(['data' => $request->user()]));
+    Route::get('/dashboard', DashboardController::class);
+    Route::get('/tickets', [TicketController::class, 'index']);
+    Route::get('/notifications', [OperationsController::class, 'notifications']);
+    Route::get('/reports', [OperationsController::class, 'reports']);
+    Route::get('/officers', [OfficerController::class, 'index']);
+    Route::post('/officers', [OfficerController::class, 'store']);
+    Route::get('/drivers', [DriverController::class, 'index']);
+    Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
+    Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
+    Route::middleware('role:admin')->group(function () {
+        Route::post('/drivers', [DriverController::class, 'store']);
+        Route::put('/drivers/{driver}', [DriverController::class, 'update']);
+        Route::delete('/drivers/{driver}', [DriverController::class, 'destroy']);
+    });
+});
+
+Route::prefix('mobile')->group(function () {
+    Route::post('/login', [MobileAuthController::class, 'login'])->middleware('throttle:5,1')->name('mobile.login');
+    Route::middleware(['auth:sanctum', 'role:officer', 'mobile.token'])->group(function () {
+        Route::get('/user', fn (Request $request) => response()->json(['data' => $request->user()]));
+        Route::post('/logout', [MobileAuthController::class, 'logout']);
+        Route::get('/dashboard', [OperationsController::class, 'mobileDashboard']);
+        Route::get('/tickets', [TicketController::class, 'index']);
+        Route::post('/tickets', [TicketController::class, 'store'])->middleware('throttle:30,1');
+        Route::post('/drivers', [DriverController::class, 'store'])->middleware('throttle:30,1');
+        Route::get('/drivers', [DriverController::class, 'index']);
+        Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
+        Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
+    });
+});
