@@ -8,9 +8,11 @@
     "userInterfaceStyle": "light",
     "scheme": "trafficguard",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "ph.gov.bongabong.trafficguard"
     },
     "android": {
+      "package": "ph.gov.bongabong.trafficguard",
       "adaptiveIcon": {
         "backgroundColor": "#1B4FD8",
         "foregroundImage": "./assets/android-icon-foreground.png",
