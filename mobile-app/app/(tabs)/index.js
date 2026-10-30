@@ -1,12 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, RefreshControl,
-  ActivityIndicator, TouchableOpacity,
+  ActivityIndicator, TouchableOpacity, Modal, TextInput,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { getMobileDashboard } from '../../src/api/dashboard';
-import { errorMessage } from '../../src/api/client';
+import { errorMessage, getActiveServerUrl, setCustomServerUrl } from '../../src/api/client';
 
 function StatCard({ label, value, note, accent }) {
   return (
@@ -31,6 +31,18 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
+  // Server config modal state
+  const [serverUrl, setServerUrl] = useState('');
+  const [serverModalVisible, setServerModalVisible] = useState(false);
+  const [tempUrl, setTempUrl] = useState('');
+
+  useEffect(() => {
+    getActiveServerUrl().then(url => {
+      setServerUrl(url);
+      setTempUrl(url);
+    });
+  }, []);
+
   const load = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
     setError('');
@@ -52,6 +64,16 @@ export default function DashboardScreen() {
 
   const onRefresh = () => { setRefreshing(true); load(true); };
 
+  async function saveServerUrl() {
+    if (tempUrl.trim()) {
+      const updated = await setCustomServerUrl(tempUrl.trim());
+      setServerUrl(updated);
+      setServerModalVisible(false);
+      setError('');
+      load();
+    }
+  }
+
   return (
     <ScrollView
       style={styles.root}
@@ -66,9 +88,14 @@ export default function DashboardScreen() {
       {!!error && (
         <View style={styles.errorBox}>
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryBtn} onPress={() => load()}>
-            <Text style={styles.retryText}>Try again</Text>
-          </TouchableOpacity>
+          <View style={styles.errorActions}>
+            <TouchableOpacity style={styles.retryBtn} onPress={() => load()}>
+              <Text style={styles.retryText}>Try again</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.changeServerBtn} onPress={() => setServerModalVisible(true)}>
+              <Text style={styles.changeServerText}>⚙ Server IP ({serverUrl || 'Set URL'})</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       )}
 
@@ -131,28 +158,70 @@ export default function DashboardScreen() {
           </View>
         </TouchableOpacity>
       </View>
+
+      {/* Server URL Modal */}
+      <Modal
+        visible={serverModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setServerModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>API Server URL</Text>
+            <Text style={styles.modalSub}>
+              Set the backend API address (e.g. http://192.168.1.10:8000). Both your phone and laptop must be connected to the same Wi-Fi.
+            </Text>
+
+            <TextInput
+              style={styles.modalInput}
+              value={tempUrl}
+              onChangeText={setTempUrl}
+              placeholder="http://192.168.1.10:8000"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setServerModalVisible(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSaveBtn}
+                onPress={saveServerUrl}
+              >
+                <Text style={styles.modalSaveText}>Save & Reconnect</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F0F4FF' },
-  content: { padding: 16, paddingBottom: 32 },
+  content: { padding: 20, paddingBottom: 40 },
   welcomeBanner: {
     backgroundColor: '#1B4FD8', borderRadius: 16, padding: 20, marginBottom: 20,
+    shadowColor: '#1B4FD8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
   },
-  welcomeText: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  welcomeSub: { color: 'rgba(255,255,255,0.7)', fontSize: 13, marginTop: 2 },
-  sectionTitle: { fontSize: 13, fontWeight: '700', color: '#6B7280', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 10, marginTop: 8 },
-  statsRow: { flexDirection: 'row', gap: 12, marginBottom: 8 },
+  welcomeText: { color: '#fff', fontSize: 22, fontWeight: '800' },
+  welcomeSub: { color: 'rgba(255,255,255,0.75)', fontSize: 13, marginTop: 4 },
+  sectionTitle: { fontSize: 13, fontWeight: '700', color: '#6B7280', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 12, marginTop: 8 },
+  statsRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
   statCard: {
-    flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 16,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 4, elevation: 2,
+    flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 18,
+    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 3, elevation: 1,
   },
   statCardAccent: { backgroundColor: '#1B4FD8' },
   statValue: { fontSize: 32, fontWeight: '800', color: '#111827' },
   statValueAccent: { color: '#fff' },
-  statLabel: { fontSize: 12, color: '#6B7280', marginTop: 4 },
+  statLabel: { fontSize: 13, color: '#6B7280', marginTop: 4 },
   statLabelAccent: { color: 'rgba(255,255,255,0.8)' },
   statNote: { fontSize: 11, color: '#9CA3AF', marginTop: 2 },
   statNoteAccent: { color: 'rgba(255,255,255,0.6)' },
@@ -180,6 +249,29 @@ const styles = StyleSheet.create({
   actionSub: { fontSize: 12, color: '#6B7280', marginTop: 2 },
   errorBox: { alignItems: 'center', padding: 20 },
   errorText: { color: '#991B1B', textAlign: 'center', marginBottom: 12 },
+  errorActions: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   retryBtn: { backgroundColor: '#1B4FD8', borderRadius: 8, paddingHorizontal: 20, paddingVertical: 10 },
   retryText: { color: '#fff', fontWeight: '600' },
+  changeServerBtn: { borderWidth: 1, borderColor: '#1B4FD8', borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
+  changeServerText: { color: '#1B4FD8', fontWeight: '600', fontSize: 13 },
+
+  // Modal styles
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center', alignItems: 'center', padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#fff', borderRadius: 16, padding: 22, width: '100%', maxWidth: 400,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 6 },
+  modalSub: { fontSize: 13, color: '#6B7280', lineHeight: 18, marginBottom: 16 },
+  modalInput: {
+    borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 8,
+    padding: 12, fontSize: 15, color: '#111827', backgroundColor: '#F9FAFB', marginBottom: 18,
+  },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  modalCancelBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  modalCancelText: { color: '#6B7280', fontWeight: '600' },
+  modalSaveBtn: { backgroundColor: '#1B4FD8', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  modalSaveText: { color: '#fff', fontWeight: '700' },
 });

@@ -2,7 +2,10 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 
+let currentBaseUrl = null;
+
 export function getBaseUrl() {
+  if (currentBaseUrl) return currentBaseUrl;
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
     const host = window.location.hostname;
     if (host && host !== 'localhost' && host !== '127.0.0.1') {
@@ -13,6 +16,31 @@ export function getBaseUrl() {
   return 'http://192.168.1.10:8000';
 }
 
+export async function setCustomServerUrl(url) {
+  if (!url || !url.trim()) {
+    currentBaseUrl = null;
+    await AsyncStorage.removeItem('custom_server_url');
+  } else {
+    let clean = url.trim().replace(/\/+$/, '');
+    if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
+      clean = `http://${clean}`;
+    }
+    currentBaseUrl = clean;
+    await AsyncStorage.setItem('custom_server_url', clean);
+  }
+  return getBaseUrl();
+}
+
+export async function getActiveServerUrl() {
+  if (!currentBaseUrl) {
+    try {
+      const saved = await AsyncStorage.getItem('custom_server_url');
+      if (saved) currentBaseUrl = saved;
+    } catch (_) {}
+  }
+  return getBaseUrl();
+}
+
 const api = axios.create({
   baseURL: getBaseUrl(),
   headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -21,7 +49,7 @@ const api = axios.create({
 
 // Attach Bearer token from storage on every request
 api.interceptors.request.use(async (config) => {
-  config.baseURL = getBaseUrl();
+  config.baseURL = await getActiveServerUrl();
   const token = await AsyncStorage.getItem('token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;

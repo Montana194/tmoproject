@@ -1,14 +1,25 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
-  ActivityIndicator, ScrollView, Alert, Platform,
+  ActivityIndicator, ScrollView, Alert, Platform, Modal, TextInput,
 } from 'react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { router } from 'expo-router';
+import { getActiveServerUrl, setCustomServerUrl } from '../../src/api/client';
 
 export default function AccountScreen() {
   const { user, signOut } = useAuth();
   const [busy, setBusy] = useState(false);
+  const [serverUrl, setServerUrl] = useState('');
+  const [serverModalVisible, setServerModalVisible] = useState(false);
+  const [tempUrl, setTempUrl] = useState('');
+
+  useEffect(() => {
+    getActiveServerUrl().then(url => {
+      setServerUrl(url);
+      setTempUrl(url);
+    });
+  }, []);
 
   async function performSignOut() {
     if (busy) return;
@@ -47,6 +58,14 @@ export default function AccountScreen() {
     }
   }
 
+  async function saveServerUrl() {
+    if (tempUrl.trim()) {
+      const updated = await setCustomServerUrl(tempUrl.trim());
+      setServerUrl(updated);
+      setServerModalVisible(false);
+    }
+  }
+
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.content}>
       <View style={styles.avatar}>
@@ -74,6 +93,14 @@ export default function AccountScreen() {
       </View>
 
       <View style={styles.card}>
+        <Text style={styles.cardTitle}>Connection & Server</Text>
+        <TouchableOpacity style={styles.row} onPress={() => setServerModalVisible(true)}>
+          <Text style={styles.rowLabel}>API Server URL (Tap to edit)</Text>
+          <Text style={[styles.rowValue, { color: '#1B4FD8' }]}>{serverUrl || 'http://192.168.1.10:8000'}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.card}>
         <Text style={styles.cardTitle}>About TrafficGuard</Text>
         <Text style={styles.about}>
           TrafficGuard is the traffic enforcement platform of the Bongabong Municipal
@@ -92,6 +119,47 @@ export default function AccountScreen() {
           ? <ActivityIndicator color="#DC2626" />
           : <Text style={styles.signOutText}>Sign Out</Text>}
       </TouchableOpacity>
+
+      {/* Server URL Modal */}
+      <Modal
+        visible={serverModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setServerModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>API Server URL</Text>
+            <Text style={styles.modalSub}>
+              Enter your Laravel API address (e.g. http://192.168.1.10:8000). Both your phone and laptop must be on the same Wi-Fi.
+            </Text>
+
+            <TextInput
+              style={styles.modalInput}
+              value={tempUrl}
+              onChangeText={setTempUrl}
+              placeholder="http://192.168.1.10:8000"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setServerModalVisible(false)}
+              >
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalSaveBtn}
+                onPress={saveServerUrl}
+              >
+                <Text style={styles.modalSaveText}>Save URL</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -129,4 +197,24 @@ const styles = StyleSheet.create({
   },
   signOutBtnDisabled: { opacity: 0.5 },
   signOutText: { color: '#DC2626', fontWeight: '700', fontSize: 16 },
+
+  // Modal styles
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center', alignItems: 'center', padding: 20,
+  },
+  modalContent: {
+    backgroundColor: '#fff', borderRadius: 16, padding: 22, width: '100%', maxWidth: 400,
+  },
+  modalTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 6 },
+  modalSub: { fontSize: 13, color: '#6B7280', lineHeight: 18, marginBottom: 16 },
+  modalInput: {
+    borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 8,
+    padding: 12, fontSize: 15, color: '#111827', backgroundColor: '#F9FAFB', marginBottom: 18,
+  },
+  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
+  modalCancelBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  modalCancelText: { color: '#6B7280', fontWeight: '600' },
+  modalSaveBtn: { backgroundColor: '#1B4FD8', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  modalSaveText: { color: '#fff', fontWeight: '700' },
 });
