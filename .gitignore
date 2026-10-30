@@ -1,0 +1,8 @@
+node_modules/
+/backend/.env
+/react-frontend/.env.local
+/tools/*.local.*
+
+/react-frontend/.jest-cache/
+/graphify-out/
+/react-frontend/src/graphify-out/

@@ -1,1 +1,433 @@
-.officer-app{max-width:480px;min-height:100dvh;margin:0 auto;background:var(--canvas);box-shadow:0 0 60px #07549d12;padding-bottom:86px}.officer-header{padding:30px 24px 16px;background:var(--navy);color:white;border-bottom:4px solid var(--yellow)}.officer-brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;margin-bottom:24px}.officer-brand img{object-fit:contain;flex-shrink:0}.officer-brand small{font-size:9px;margin-left:auto;white-space:nowrap}.officer-header h1{font-size:24px;letter-spacing:-.4px;margin-bottom:7px}.officer-header p{font-size:12px;color:#d9f0ff;margin-bottom:14px}.officer-session{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px}.officer-session>span{background:#e0f8fd;color:#0877c7;padding:7px 10px;border-radius:20px}.officer-session button{color:white;border:0;background:none;padding:10px}.officer-content{padding:24px}.officer-content h2{font-size:18px;margin-bottom:10px}.officer-content h3{font-size:16px;margin-bottom:8px}.officer-content p{line-height:1.6}.officer-content input,.officer-content textarea,.officer-content select{background:white;min-height:48px;border:1px solid transparent;font-size:16px}.officer-content form label{margin-top:24px}.officer-content fieldset{margin:0;padding:0;border:0;min-width:0}.officer-content fieldset:disabled{opacity:.7}.officer-content .stats{grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.officer-content .stat{padding:20px 16px;min-height:108px}.officer-content .stat strong{font-size:30px}.officer-content .stat-value{display:block}.officer-content .stat small{display:block;color:var(--sky);margin-top:8px}.officer-content .button{min-height:48px;font-size:14px;white-space:normal}.mobile-action{display:block;width:100%;padding:16px;text-align:left;margin:16px 0;font-size:16px!important}.mobile-action small{display:block;margin:7px 0 0 30px;font-size:12px;font-weight:400}.issue-action{background:var(--red);color:white}.issue-action:hover{background:#ce102a}.mobile-record{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:18px 14px;background:white;border-radius:12px;margin:12px 0;font-size:12px}.mobile-record strong{color:var(--blue);overflow-wrap:anywhere}.officer-tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;justify-content:space-around;background:white;border-top:1px solid var(--line);padding:10px 0 max(10px,env(safe-area-inset-bottom));z-index:10}.officer-tabs a{display:flex;flex-direction:column;gap:6px;text-align:center;font-size:11px;color:var(--muted);min-width:60px;padding:4px}.officer-tabs a span{font-size:21px}.officer-tabs a.active{color:var(--blue);font-weight:600}.mobile-driver{padding:20px;margin-top:18px}.mobile-driver p{font-size:13px;color:var(--muted);overflow-wrap:anywhere;margin:12px 0}.mobile-driver .avatar{width:48px;height:48px}.mobile-driver .profile-identity h3{margin-bottom:8px}.mobile-driver dl{display:grid;grid-template-columns:1fr 1.6fr;gap:15px;font-size:12px;margin-top:24px}.mobile-driver dt{color:var(--muted)}.mobile-driver dd{margin:0;overflow-wrap:anywhere}.result-count{margin-top:24px}.officer-content .pagination{padding:16px 0;gap:10px}.officer-content .pagination .button{padding:10px 12px}.ticket-success{text-align:center;padding:16px 0}.ticket-success>span{display:grid;place-items:center;margin:0 auto 24px;width:103px;height:103px;background:#e0f8fd;color:var(--sky);border-radius:50%;font-size:54px;font-weight:700}.ticket-success h1{font-size:24px}.ticket-success p{color:var(--muted);font-size:14px}.sms-notice{border-radius:14px;padding:20px;background:#fff3c4;color:#a87400;font-size:14px}.sms-notice p{color:var(--ink);font-size:12px;margin:10px 0 0}.install-help{font-size:11px;margin:28px 0 12px}.officer-content .back-link{display:block;margin-top:20px}.officer-content .empty{padding:32px 10px}.officer-content .ticket-number{font-size:17px;overflow-wrap:anywhere}.officer-content .full{margin-top:22px;width:100%}
+/* TrafficGuard Officer Mobile Web App — Modern UI */
+.officer-app {
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--canvas);
+  box-shadow: 0 0 80px rgba(5, 38, 71, 0.14);
+  padding-bottom: 96px;
+  position: relative;
+}
+
+.officer-header {
+  padding: 28px 24px 20px;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(0, 168, 232, 0.25) 0%, transparent 50%),
+    linear-gradient(145deg, var(--navy-dark) 0%, var(--navy) 60%, #085196 100%);
+  color: #ffffff;
+  border-bottom: 4px solid var(--yellow);
+  border-bottom-left-radius: 22px;
+  border-bottom-right-radius: 22px;
+  box-shadow: 0 8px 24px rgba(5, 38, 71, 0.16);
+}
+
+.officer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-bottom: 20px;
+}
+
+.officer-brand img {
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+}
+
+.officer-brand small {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  margin-left: auto;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--yellow);
+}
+
+.officer-header h1 {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.officer-header p {
+  font-size: 12.5px;
+  color: rgba(224, 242, 254, 0.82);
+  margin-bottom: 16px;
+}
+
+.officer-session {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.officer-session > span {
+  background: rgba(224, 248, 253, 0.95);
+  color: var(--navy);
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+
+.officer-session button {
+  color: #ffffff;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.officer-session button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.officer-content {
+  padding: 24px 20px;
+}
+
+.officer-content h2 {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 18px 0 8px;
+  color: var(--ink);
+}
+
+.officer-content h2:first-child {
+  margin-top: 0;
+}
+
+.officer-content h3 {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
+.officer-content p {
+  line-height: 1.55;
+}
+
+.officer-content input,
+.officer-content textarea,
+.officer-content select {
+  background: #ffffff;
+  min-height: 48px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 12px;
+  font-size: 15px;
+  box-shadow: var(--shadow-xs);
+}
+
+.officer-content input:focus,
+.officer-content textarea:focus,
+.officer-content select:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 4px rgba(9, 114, 195, 0.14);
+}
+
+.officer-content form label {
+  margin-top: 18px;
+}
+
+.officer-content fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.officer-content fieldset:disabled {
+  opacity: 0.7;
+}
+
+.officer-content .stats {
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 14px;
+  margin-bottom: 22px;
+}
+
+.officer-content .stat {
+  padding: 18px 16px;
+  min-height: 108px;
+  border-radius: 16px;
+}
+
+.officer-content .stat strong {
+  font-size: 30px;
+}
+
+.officer-content .stat-value {
+  display: block;
+}
+
+.officer-content .stat small {
+  display: inline-block;
+  color: var(--blue);
+  background: var(--soft);
+  margin-top: 8px;
+}
+
+.officer-content .button {
+  min-height: 48px;
+  font-size: 14.5px;
+  font-weight: 700;
+  border-radius: 12px;
+  white-space: normal;
+}
+
+.mobile-action {
+  display: block;
+  width: 100%;
+  padding: 16px 18px;
+  text-align: left;
+  margin: 12px 0;
+  font-size: 15.5px !important;
+  border-radius: 14px !important;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mobile-action:hover {
+  transform: translateY(-1px);
+}
+
+.mobile-action small {
+  display: block;
+  margin: 5px 0 0 28px;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.88;
+}
+
+.issue-action {
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(225, 29, 72, 0.28);
+  border: 0;
+}
+
+.issue-action:hover {
+  background: linear-gradient(135deg, #be123c 0%, #9f1239 100%);
+  color: #ffffff;
+}
+
+.mobile-record {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--blue);
+  border-radius: 12px;
+  margin: 10px 0;
+  font-size: 13px;
+  box-shadow: var(--shadow-xs);
+}
+
+.mobile-record strong {
+  color: var(--blue);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.officer-tabs {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  justify-content: space-around;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.06);
+  padding: 8px 6px max(10px, env(safe-area-inset-bottom));
+  z-index: 25;
+}
+
+.officer-tabs a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 68px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  transition: all 0.18s ease;
+}
+
+.officer-tabs a span {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.officer-tabs a.active {
+  color: var(--blue);
+  background: var(--soft);
+  font-weight: 700;
+}
+
+.mobile-driver {
+  padding: 20px;
+  margin-top: 14px;
+  border-radius: 16px;
+}
+
+.mobile-driver p {
+  font-size: 13.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+
+.mobile-driver .avatar {
+  width: 48px;
+  height: 48px;
+}
+
+.mobile-driver .profile-identity {
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+}
+
+.mobile-driver .profile-identity h3 {
+  margin-bottom: 6px;
+}
+
+.mobile-driver dl {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 14px;
+  font-size: 13px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.mobile-driver dt {
+  color: var(--muted);
+}
+
+.mobile-driver dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.result-count {
+  margin-top: 18px;
+  font-weight: 600;
+}
+
+.officer-content .pagination {
+  padding: 14px 0;
+  gap: 10px;
+  background: transparent;
+  border: 0;
+}
+
+.officer-content .pagination .button {
+  padding: 10px 14px;
+}
+
+.ticket-success {
+  text-align: center;
+  padding: 20px 0 10px;
+}
+
+.ticket-success > span {
+  display: grid;
+  place-items: center;
+  margin: 0 auto 20px;
+  width: 92px;
+  height: 92px;
+  background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+  color: var(--emerald);
+  border-radius: 50%;
+  font-size: 46px;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(5, 150, 105, 0.18);
+}
+
+.ticket-success h1 {
+  font-size: 24px;
+}
+
+.ticket-success p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sms-notice {
+  border-radius: 14px;
+  padding: 18px 20px;
+  background: var(--amber-soft);
+  border: 1px solid rgba(217, 119, 6, 0.25);
+  color: #92400e;
+  font-size: 13.5px;
+  margin-top: 16px;
+}
+
+.sms-notice p {
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  margin: 6px 0 0;
+}
+
+.install-help {
+  font-size: 11.5px;
+  margin: 24px 0 12px;
+  text-align: center;
+}
+
+.officer-content .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.officer-content .empty {
+  padding: 36px 16px;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px dashed var(--line-strong);
+}
+
+.officer-content .ticket-number {
+  font-size: 18px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.officer-content .full {
+  margin-top: 20px;
+  width: 100%;
+}

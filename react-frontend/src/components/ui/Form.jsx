@@ -1,10 +1,59 @@
+import { useState } from 'react';
+
 export default function Form({ children, className = '', ...props }) {
   return <form className={className} {...props}>{children}</form>;
 }
-export function Field({ label, id, error, multiline, ...props }) {
-  const Control = multiline ? 'textarea' : 'input';
-  return <div className={multiline ? 'span-two' : undefined}><label htmlFor={id}>{label}{props.required ? ' *' : ''}</label>
-    <Control id={id} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} {...props} />
-    {error && <small className="field-error" id={`${id}-error`}>{[].concat(error).join(' ')}</small>}
-  </div>;
+
+export function Field({ label, id, error, multiline, type, ...props }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === 'password';
+  const inputType = isPassword ? (showPassword ? 'text' : 'password') : type;
+
+  if (multiline) {
+    return (
+      <div className="span-two">
+        <label htmlFor={id}>{label}{props.required ? ' *' : ''}</label>
+        <textarea id={id} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} {...props} />
+        {error && <small className="field-error" id={`${id}-error`}>{[].concat(error).join(' ')}</small>}
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <label htmlFor={id}>{label}{props.required ? ' *' : ''}</label>
+      <div className={isPassword ? 'password-input-wrap' : undefined}>
+        <input
+          id={id}
+          type={inputType}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${id}-error` : undefined}
+          {...props}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            className="password-toggle-btn"
+            onClick={() => setShowPassword(prev => !prev)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            title={showPassword ? 'Hide password' : 'Show password'}
+            tabIndex={-1}
+          >
+            {showPassword ? (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        )}
+      </div>
+      {error && <small className="field-error" id={`${id}-error`}>{[].concat(error).join(' ')}</small>}
+    </div>
+  );
 }
