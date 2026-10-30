@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "TrafficGuard",
+    "slug": "mobile-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "trafficguard",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ph.gov.bongabong.trafficguard"
+    },
+    "android": {
+      "package": "ph.gov.bongabong.trafficguard",
+      "usesCleartextTraffic": true,
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "54678554-d6ff-4824-b45f-18f3849509e4"
+      }
+    }
+  }
+}
