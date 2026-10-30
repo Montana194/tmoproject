@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   hero: { alignItems: 'center', marginBottom: 28 },
   logo: {
-    width: 84, height: 84,
+    width: 140, height: 92,
     marginBottom: 12,
   },
   brandName: { color: '#fff', fontSize: 26, fontWeight: '700', letterSpacing: 0.5 },
