@@ -16,6 +16,8 @@ return [
     ],
     'allowed_origins_patterns' => [
         '#^http://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)(:\d+)?$#',
+        '#^https?://.*\.trycloudflare\.com$#',
+        '#^https?://.*\.loca\.lt$#',
     ],
     'allowed_headers' => ['*'],
     'exposed_headers' => [],

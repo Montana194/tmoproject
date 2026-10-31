@@ -7,7 +7,10 @@ export function getBaseURL() {
   if (typeof window !== 'undefined' && window.location) {
     const protocol = window.location.protocol || 'http:';
     const hostname = window.location.hostname || 'localhost';
-    return `${protocol}//${hostname}:8000`;
+    if (hostname === 'localhost' || /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname)) {
+      return `${protocol}//${hostname}:8000`;
+    }
+    return '';
   }
   return 'http://localhost:8000';
 }
