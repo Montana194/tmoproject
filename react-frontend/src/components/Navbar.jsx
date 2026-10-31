@@ -9,14 +9,18 @@ export default function Navbar() {
     <header className="topbar">
       <form
         className="global-search"
+        role="search"
         onSubmit={e => {
           e.preventDefault();
-          navigate(`/drivers?search=${encodeURIComponent(search)}`);
+          if (search.trim()) {
+            navigate(`/drivers?search=${encodeURIComponent(search.trim())}`);
+          }
         }}
       >
+        <span className="search-glyph" aria-hidden="true">⌕</span>
         <input
           aria-label="Search driver records"
-          placeholder="⌕    Search drivers by name or license..."
+          placeholder="Search drivers by name or license..."
           maxLength={100}
           value={search}
           onChange={e => setSearch(e.target.value)}
