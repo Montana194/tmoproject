@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthProvider';
+import { useNavigate } from 'react-router-dom';
 
 export default function Navbar() {
-  const { user } = useAuth();
   const [search, setSearch] = useState('');
   const navigate = useNavigate();
 
@@ -34,23 +32,6 @@ export default function Navbar() {
           timeZone: 'Asia/Manila',
         })}
       </time>
-
-      <Link
-        to="/settings"
-        className="account"
-        title="View Settings and Account"
-        style={{ textDecoration: 'none', color: 'inherit' }}
-      >
-        <span className="avatar" title={user.name}>
-          {user.name.slice(0, 2).toUpperCase()}
-        </span>
-        <div>
-          <strong style={{ fontSize: '12px', display: 'block', color: '#22302f' }}>
-            {user.name}
-          </strong>
-          <small style={{ color: '#8a9695', fontSize: '10px' }}>Settings ⚙</small>
-        </div>
-      </Link>
     </header>
   );
 }
