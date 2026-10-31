@@ -118,7 +118,7 @@ export default function Settings() {
             </div>
 
             <p style={{ fontSize: '14px', color: '#4a5b57', lineHeight: 1.6, margin: '0 0 24px 0' }}>
-              Sigurado ka bang nais mong mag-sign out? Mawawalan ka ng access sa dashboard hanggang sa mag-log in ka ulit.
+              Do you really want to sign out? You will need to sign in again to access the dashboard.
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
