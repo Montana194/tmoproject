@@ -1,0 +1,157 @@
+================================================================================
+TRAFFICGUARD: MUNICIPAL TRAFFIC VIOLATION TICKETING AND DRIVER RECORDS MANAGEMENT SYSTEM
+Municipality of Bongabong · Oriental Mindoro
+Municipal Traffic Management Office (TMO / TMDA)
+================================================================================
+DOCUMENT: FUNCTIONAL AND NON-FUNCTIONAL REQUIREMENTS SPECIFICATION
+================================================================================
+
+I. FUNCTIONAL REQUIREMENTS (FR)
+--------------------------------------------------------------------------------
+Functional requirements define the specific features, capabilities, behaviors,
+and operational workflows that the TrafficGuard system delivers to its end-users
+(Municipal Administrators, Supervisors, and Field Traffic Officers).
+
+1. USER AUTHENTICATION & ROLE-BASED ACCESS CONTROL (RBAC)
+   1.1 Segregated Multi-Portal Access:
+       - Administrator Portal: Access to driver records, officer management,
+         citation overviews, violation reports, and office settings.
+       - Field Officer Mobile App: Access to rapid driver inquiry, roadside
+         ticket issuance, photo evidence recording, and daily apprehension logs.
+   1.2 Strict Role Enforcement:
+       - Rejection of officer credentials attempting to sign into the administrative
+         web dashboard to safeguard sensitive municipality-level controls.
+   1.3 Session & Sign-Out Security:
+       - Secure session termination with an explicit confirmation dialog before
+         sign-out to prevent accidental session abandonment on duty.
+
+2. DRIVER RECORDS MANAGEMENT MODULE
+   2.1 Driver Profiling & Registration:
+       - Full capture of driver name, permanent address, contact number, driver's
+         license number, license validity/expiration, and vehicle classification.
+   2.2 Lifecycle Status & Soft Deactivation:
+       - Ability to deactivate or suspend non-compliant or revoked driver records
+         while preserving their prior citation history for legal traceability.
+   2.3 Comprehensive Violation History:
+       - Automated aggregation and chronological display of all issued citation
+         tickets, apprehension dates, officer identities, and settlement statuses.
+
+3. DIGITAL TRAFFIC CITATION & VIOLATION TICKETING (MOBILE ENFORCER APP)
+   3.1 Field-Ready Electronic Ticketing:
+       - Generation of digital citation tickets at the roadside with offender details,
+         vehicle registration/plate number, chassis number, and apprehension location.
+   3.2 Automated Municipal Fine Computation:
+       - Automatic calculation of total penalty fees based on municipal traffic
+         ordinances, factoring in offense recurrence (1st Offense, 2nd Offense, 3rd Offense).
+   3.3 Photographic Evidence Capture:
+       - On-site photo capture using mobile phone camera (vehicle plate, physical license,
+         or scene) linked directly to the specific citation record.
+   3.4 Location & Incident Categorization:
+       - Checkbox-driven selection of traffic violations (e.g., No Helmet, Illegal Parking,
+         Reckless Driving, Expired Registration) with street/barangay location tags.
+
+4. RAPID SEARCH & VERIFICATION FEATURE
+   4.1 Global Driver Search:
+       - Rapid lookup of registered drivers via driver's license number or full/partial
+         name in under 3 seconds on both mobile app and web portal.
+   4.2 Repeat Offender & Habitual Violator Detection:
+       - Instant on-screen alert indicating whether the apprehended driver has unsettled
+         citations or previous recorded offenses in Bongabong.
+
+5. AUTOMATED SMS NOTIFICATION SERVICE
+   5.1 Apprehension SMS Dispatch:
+       - Automatic queuing and dispatch of official SMS text notices to the driver's
+         registered mobile number detailing citation number, violation type, fine amount,
+         and the municipal treasury settlement deadline.
+
+6. ADMINISTRATOR DASHBOARD, ANALYTICS & REPORTING
+   6.1 Real-Time Municipal Key Performance Indicators (KPIs):
+       - Live counts for Total Registered Drivers, Total Issued Tickets, Pending Citations,
+         and Estimated Municipal Revenue from fines.
+   6.2 Graphical Charts & Trend Analytics:
+       - Monthly offense frequency charts highlighting high-incidence traffic violations
+         and peak apprehension days across Bongabong roads.
+   6.3 Field Officer Productivity Tracking:
+       - Comprehensive citation output logs tracking individual enforcer activity.
+   6.4 Report Export & Document Printing:
+       - Formatted, printable reports ready for submission to the Office of the Municipal
+         Mayor and the Sangguniang Bayan.
+
+================================================================================
+
+II. NON-FUNCTIONAL REQUIREMENTS (NFR)
+--------------------------------------------------------------------------------
+Non-functional requirements describe the quality attributes, security standards,
+system constraints, and performance metrics that the TrafficGuard system complies
+with in accordance with ISO/IEC 25010 standards.
+
+1. PERFORMANCE EFFICIENCY (SPEED & CAPACITY)
+   1.1 Response Time:
+       - Roadside driver validation and license queries must return results within
+         less than 3 seconds to prevent traffic congestion during enforcement.
+   1.2 Concurrency:
+       - The centralized Laravel REST API must support simultaneous citation submissions
+         from multiple field enforcers stationed across different barangays without deadlock.
+   1.3 Resource Optimization:
+       - Efficient image compression of evidentiary photos to conserve database storage
+         and optimize wireless data usage.
+
+2. SECURITY & DATA PRIVACY
+   2.1 Data Privacy Compliance (Republic Act No. 10173):
+       - Strict protection of Personally Identifiable Information (PII) including driver
+         names, contact numbers, and home addresses against unauthorized exposure.
+   2.2 Strong Password Encryption:
+       - Cryptographic hashing of user credentials using industry-standard Bcrypt
+         algorithms with salt generation (no plain text storage).
+   2.3 Injection & Request Forgery Prevention:
+       - Implementation of CSRF protection tokens and parameter binding through
+         Laravel Eloquent ORM to eliminate SQL injection vulnerabilities.
+   2.4 Tamper-Proof Audit Logging & Authenticity:
+       - Every citation is immutably tagged with the apprehending officer's name, badge
+         number, and a server-side timestamp to prevent retroactive alteration.
+
+3. USABILITY & HUMAN FACTORS (INTERACTION CAPABILITY)
+   3.1 Roadside Ergonomics:
+       - Mobile interface designed with large thumb touch targets (minimum 44x44px)
+         suitable for one-handed operation while standing in traffic.
+   3.2 Outdoor Visual Contrast:
+       - High-contrast visual hierarchy and typography designed for clear legibility
+         under bright daylight and glare conditions.
+   3.3 User Error Protection:
+       - Active validation on required fields with user-friendly error banners before
+         ticket submission; confirmation modals before destructive actions or sign-out.
+
+4. RELIABILITY & FAULT TOLERANCE
+   4.1 Network Resilience & Offline Handling:
+       - Graceful handling of intermittent cellular data drops; preservation of unsubmitted
+         form draft data without freezing the mobile application.
+   4.2 Database Transaction Integrity:
+       - Atomic database operations (ACID compliance) that roll back partially executed
+         inserts if communication drops midway through ticket submission.
+   4.3 Continuous System Availability:
+       - Designed for uninterrupted 24/7 uptime during municipal shifts without recurring
+         daemon crashes or unhandled fatal exceptions.
+
+5. COMPATIBILITY & PORTABILITY
+   5.1 Android Operating System Support:
+       - Cross-device compatibility of the compiled Android APK across varied device brands
+         (Samsung, Xiaomi, Realme, Oppo, Vivo) running Android 8.0 through Android 15+.
+   5.2 Responsive Web Portal:
+       - Fluid CSS layouts adapting dynamically to desktop workstations, office laptops,
+         and tablet viewports without broken layouts.
+   5.3 Dynamic Network Adaptability:
+       - Mobile app features a built-in Server IP / URL configuration modal allowing
+         enforcers to transition between Office LAN, Wi-Fi, and Remote Cloudflare Tunnels
+         without requiring app re-compilation.
+
+6. MAINTAINABILITY & MODULARITY
+   6.1 Decoupled Architecture:
+       - Clean architectural separation between Frontend (React SPA), Mobile (React Native Expo),
+         and Backend (Laravel REST API), enabling independent scaling and component maintenance.
+   6.2 Configurable Penalty Schedules:
+       - System structure facilitates seamless updates to fine amounts and municipal violation
+         schedules as new local traffic ordinances are enacted.
+
+================================================================================
+END OF REQUIREMENTS SPECIFICATION
+================================================================================
