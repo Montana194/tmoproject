@@ -8,6 +8,10 @@ return [
             '*.loca.lt',
             '*.ngrok-free.app',
             '*.ngrok.io',
+            '*.hostingersite.com',
+            '*.hostinger.com',
+            parse_url(env('APP_URL', ''), PHP_URL_HOST),
+            parse_url(env('FRONTEND_URL', ''), PHP_URL_HOST),
         ]
     )),
     'guard' => ['web'],
