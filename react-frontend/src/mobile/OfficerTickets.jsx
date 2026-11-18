@@ -10,6 +10,17 @@ import Form, { Field } from '../components/ui/Form';
 import RequestState from '../components/ui/RequestState';
 import Pagination from '../components/Pagination';
 
+function generateUUID() {
+  if (typeof window !== 'undefined' && window.crypto?.randomUUID) {
+    return window.crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 export default function OfficerTickets() {
   const [page, setPage] = useState(1), [search, setSearch] = useState('');
   const request = useApi('/api/officer/tickets', { page, search });
@@ -25,9 +36,8 @@ export function IssueTicket() {
   async function submit(e) {
     e.preventDefault(); if (busy) return; setError(''); setErrors({});
     if (!navigator.onLine) { setError('Reconnect to the internet before issuing a ticket. Nothing has been saved.'); return; }
-    if (!window.crypto?.randomUUID) { setError('Use HTTPS or localhost to issue tickets securely.'); return; }
     setBusy(true);
-    if (!requestId.current) requestId.current = crypto.randomUUID();
+    if (!requestId.current) requestId.current = generateUUID();
     if (!submittedPayload.current) submittedPayload.current = { ...values, driver_id: driver.id, request_id: requestId.current };
     try { const r = await client.post('/api/officer/tickets', submittedPayload.current); navigate('/mobile/confirmation', { replace: true, state: { ticket: r.data.data } }); }
     catch (e) { setError(errorMessage(e)); setErrors(e.response?.data?.errors || {}); if (e.response?.status === 422) { submittedPayload.current = null; requestId.current = null; } }

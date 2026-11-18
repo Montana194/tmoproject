@@ -1,0 +1,16 @@
+node_modules/
+/backend/.env
+/react-frontend/.env.local
+/tools/*.local.*
+
+/react-frontend/.jest-cache/
+/graphify-out/
+/react-frontend/src/graphify-out/
+
+# Deployment staging, archives, database dumps, and local APKs
+/dist_hostinger/
+/*.zip
+/*.sql
+/*.apk
+/zip_for_hostinger.py
+/networking_cheatsheet.txt

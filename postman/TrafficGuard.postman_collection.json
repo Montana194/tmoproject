@@ -1,0 +1,608 @@
+{
+    "info":  {
+                 "name":  "TrafficGuard Driver Management",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+                 "description":  "Local Sanctum SPA cookie workflow. Set email and password locally for an administrator. Run requests in order. Creates and soft-deletes one example driver. Uses no bearer token. Keep Postman cookie jar enabled."
+             },
+    "variable":  [
+                     {
+                         "key":  "base_url",
+                         "value":  "http://localhost:8000"
+                     },
+                     {
+                         "key":  "email",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "password",
+                         "value":  "",
+                         "type":  "secret"
+                     },
+                     {
+                         "key":  "driver_id",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "license",
+                         "value":  ""
+                     },
+                     {
+                         "key":  "xsrf",
+                         "value":  ""
+                     }
+                 ],
+    "event":  [
+                  {
+                      "listen":  "prerequest",
+                      "script":  {
+                                     "type":  "text/javascript",
+                                     "exec":  [
+                                                  "if (pm.info.requestName === \u002701 CSRF cookie\u0027) pm.collectionVariables.set(\u0027license\u0027, \u0027POSTMAN-\u0027 + Date.now());",
+                                                  "pm.request.headers.upsert({key: \u0027X-XSRF-TOKEN\u0027, value: pm.collectionVariables.get(\u0027xsrf\u0027) || \u0027\u0027});"
+                                              ]
+                                 }
+                  },
+                  {
+                      "listen":  "test",
+                      "script":  {
+                                     "exec":  [
+                                                  "pm.response.headers.all().filter(h =\u003e h.key.toLowerCase() === \u0027set-cookie\u0027).forEach(h =\u003e {",
+                                                  "  const match = h.value.match(/^XSRF-TOKEN=([^;]+)/);",
+                                                  "  if (match) pm.collectionVariables.set(\u0027xsrf\u0027, decodeURIComponent(match[1]));",
+                                                  "});"
+                                              ],
+                                     "type":  "text/javascript"
+                                 }
+                  }
+              ],
+    "item":  [
+                 {
+                     "name":  "01 CSRF cookie",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/sanctum/csrf-cookie"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 204\u0027, () =\u003e pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "02 Login",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/login",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "03 Current user",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/user"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "04 Register driver",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/drivers",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"first_name\": \"Maria\",\n  \"last_name\": \"Santos\",\n  \"license_number\": \"{{license}}\",\n  \"phone\": \"09171234567\",\n  \"address\": \"Bongabong, Oriental Mindoro\",\n  \"date_of_birth\": \"1995-03-20\"\n}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 201\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                   "if (pm.response.code === 201) pm.collectionVariables.set(\u0027driver_id\u0027, pm.response.json().data.id);"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "05 List drivers",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/drivers?search={{license}}"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "06 Driver details",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/drivers/{{driver_id}}"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "07 Update driver",
+                     "request":  {
+                                     "method":  "PUT",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/drivers/{{driver_id}}",
+                                     "body":  {
+                                                  "mode":  "raw",
+                                                  "raw":  "{\n  \"first_name\": \"Maria Elena\",\n  \"last_name\": \"Santos\",\n  \"license_number\": \"{{license}}\",\n  \"phone\": \"09171234567\",\n  \"address\": \"Bongabong, Oriental Mindoro\",\n  \"date_of_birth\": \"1995-03-20\"\n}",
+                                                  "options":  {
+                                                                  "raw":  {
+                                                                              "language":  "json"
+                                                                          }
+                                                              }
+                                              }
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "08 Ticket history",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/drivers/{{driver_id}}/tickets"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "09 Dashboard",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/dashboard"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "10 Deactivate driver",
+                     "request":  {
+                                     "method":  "DELETE",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/drivers/{{driver_id}}"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 204\u0027, () =\u003e pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "11 Inactive drivers",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/drivers?status=inactive"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "12 Logout",
+                     "request":  {
+                                     "method":  "POST",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/logout"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 204\u0027, () =\u003e pm.response.to.have.status(204));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 },
+                 {
+                     "name":  "13 Confirm logout",
+                     "request":  {
+                                     "method":  "GET",
+                                     "header":  [
+                                                    {
+                                                        "key":  "Accept",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Content-Type",
+                                                        "value":  "application/json"
+                                                    },
+                                                    {
+                                                        "key":  "Origin",
+                                                        "value":  "http://localhost:3000"
+                                                    },
+                                                    {
+                                                        "key":  "Referer",
+                                                        "value":  "http://localhost:3000/"
+                                                    },
+                                                    {
+                                                        "key":  "X-XSRF-TOKEN",
+                                                        "value":  "{{xsrf}}"
+                                                    }
+                                                ],
+                                     "url":  "{{base_url}}/api/user"
+                                 },
+                     "event":  [
+                                   {
+                                       "listen":  "test",
+                                       "script":  {
+                                                      "type":  "text/javascript",
+                                                      "exec":  [
+                                                                   "pm.test(\u0027HTTP 401\u0027, () =\u003e pm.response.to.have.status(401));"
+                                                               ]
+                                                  }
+                                   }
+                               ]
+                 }
+             ]
+}

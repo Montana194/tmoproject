@@ -10,6 +10,8 @@ use App\Http\Controllers\OperationsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/drivers/register', [DriverController::class, 'register'])->middleware('throttle:10,1');
+
 Route::middleware('web')->group(function () {
     Route::post('/officer/login', [AuthController::class, 'officerLogin'])->middleware('throttle:5,1')->name('officer.login');
     Route::prefix('officer')->middleware(['auth:web', 'role:officer'])->group(function () {
@@ -17,7 +19,6 @@ Route::middleware('web')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/dashboard', [OperationsController::class, 'mobileDashboard']);
         Route::get('/drivers', [DriverController::class, 'index']);
-        Route::post('/drivers', [DriverController::class, 'store'])->middleware('throttle:30,1');
         Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
         Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
         Route::get('/tickets', [TicketController::class, 'index']);
@@ -39,6 +40,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
     Route::middleware('role:admin')->group(function () {
         Route::post('/drivers', [DriverController::class, 'store']);
+        Route::patch('/drivers/{driver}/approve', [DriverController::class, 'approve'])->whereNumber('driver');
         Route::put('/drivers/{driver}', [DriverController::class, 'update']);
         Route::delete('/drivers/{driver}', [DriverController::class, 'destroy']);
     });
@@ -52,7 +54,6 @@ Route::prefix('mobile')->group(function () {
         Route::get('/dashboard', [OperationsController::class, 'mobileDashboard']);
         Route::get('/tickets', [TicketController::class, 'index']);
         Route::post('/tickets', [TicketController::class, 'store'])->middleware('throttle:30,1');
-        Route::post('/drivers', [DriverController::class, 'store'])->middleware('throttle:30,1');
         Route::get('/drivers', [DriverController::class, 'index']);
         Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
         Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
