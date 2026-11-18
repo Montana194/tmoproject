@@ -143,13 +143,6 @@ export default function DashboardScreen() {
             <Text style={styles.actionSub}>Record a traffic violation</Text>
           </View>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(tabs)/register')}>
-          <Text style={styles.actionIcon}>+</Text>
-          <View>
-            <Text style={styles.actionTitle}>Register Driver</Text>
-            <Text style={styles.actionSub}>Add a new driver to the registry</Text>
-          </View>
-        </TouchableOpacity>
         <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(tabs)/tickets')}>
           <Text style={styles.actionIcon}>≡</Text>
           <View>

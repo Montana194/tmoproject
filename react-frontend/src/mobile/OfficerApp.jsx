@@ -4,7 +4,7 @@ import client, { errorMessage } from '../api/client';
 import Button from '../components/ui/Button';
 import Form, { Field } from '../components/ui/Form';
 import OfficerHome from './OfficerHome';
-import OfficerDrivers, { OfficerDriverDetails, OfficerRegister } from './OfficerDrivers';
+import OfficerDrivers, { OfficerDriverDetails } from './OfficerDrivers';
 import OfficerTickets, { IssueTicket, TicketConfirmation } from './OfficerTickets';
 import './mobile.css';
 
@@ -44,5 +44,5 @@ export default function OfficerApp() {
   useEffect(() => { let active = true; const expired = () => setUser(null); window.addEventListener('session-expired', expired); client.get('/api/officer/user').then(r => active && setUser(r.data.data)).catch(e => { if (active && ![401, 403].includes(e.response?.status)) setError(errorMessage(e)); }).finally(() => active && setLoading(false)); return () => { active = false; window.removeEventListener('session-expired', expired); }; }, []);
   if (loading) return <p className="loading" role="status">Opening officer app…</p>;
   if (error) return <div className="empty"><p role="alert">{error}</p><Button onClick={() => window.location.reload()}>Try again</Button></div>;
-  return <OfficerContext.Provider value={{ user, setUser }}><Routes><Route path="login" element={<OfficerLogin />} /><Route element={<OfficerLayout />}><Route index element={<OfficerHome />} /><Route path="drivers" element={<OfficerDrivers />} /><Route path="drivers/:id" element={<OfficerDriverDetails />} /><Route path="register" element={<OfficerRegister />} /><Route path="issue" element={<IssueTicket />} /><Route path="confirmation" element={<TicketConfirmation />} /><Route path="records" element={<OfficerTickets />} /></Route><Route path="*" element={<Navigate to="/mobile" replace />} /></Routes></OfficerContext.Provider>;
+  return <OfficerContext.Provider value={{ user, setUser }}><Routes><Route path="login" element={<OfficerLogin />} /><Route element={<OfficerLayout />}><Route index element={<OfficerHome />} /><Route path="drivers" element={<OfficerDrivers />} /><Route path="drivers/:id" element={<OfficerDriverDetails />} /><Route path="issue" element={<IssueTicket />} /><Route path="confirmation" element={<TicketConfirmation />} /><Route path="records" element={<OfficerTickets />} /></Route><Route path="*" element={<Navigate to="/mobile" replace />} /></Routes></OfficerContext.Provider>;
 }

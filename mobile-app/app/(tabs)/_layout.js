@@ -89,7 +89,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="register"
         options={{
-          title: 'Register Driver',
+          href: null, title: 'Register Driver',
           tabBarLabel: 'Register',
           tabBarIcon: ({ color }) => <Icon symbol="+" />,
         }}
