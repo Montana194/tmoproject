@@ -6,7 +6,7 @@ use Illuminate\Validation\Rule;
 
 class DriverRequest extends FormRequest
 {
-    public function authorize(): bool { return $this->user()?->role === 'admin' || ($this->user()?->role === 'officer' && ($this->is('api/mobile/drivers') || $this->is('api/officer/drivers')) && $this->isMethod('post')); }
+    public function authorize(): bool { return $this->user()?->role === 'admin'; }
     protected function prepareForValidation(): void
     {
         if (is_string($this->license_number)) {
