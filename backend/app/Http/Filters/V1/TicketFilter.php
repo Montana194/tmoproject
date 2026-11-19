@@ -4,6 +4,15 @@ namespace App\Http\Filters\V1;
 
 class TicketFilter extends QueryFilter
 {
+    protected array $sortable = [
+        'violation',
+        'status',
+        'location',
+        'fineAmount' => 'fine_amount',
+        'issuedAt' => 'issued_at',
+        'createdAt' => 'created_at',
+        'updatedAt' => 'updated_at',
+    ];
     public function include(string $value)
     {
         return $this->builder->with(explode(',', $value));
