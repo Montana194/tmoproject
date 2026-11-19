@@ -3,14 +3,27 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Filters\V1\TicketFilter;
+use App\Http\Requests\Api\V1\StoreTicketRequest;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
+use Illuminate\Support\Str;
 
 class TicketController extends ApiController
 {
     public function index(TicketFilter $filters)
     {
         return TicketResource::collection(Ticket::filter($filters)->paginate(15));
+    }
+
+    public function store(StoreTicketRequest $request)
+    {
+        $attributes = $request->mappedAttributes();
+        $attributes['officer_id'] = $attributes['officer_id'] ?? $request->user()->id;
+        $attributes['ticket_number'] = 'TG-' . now()->format('Ymd') . '-' . strtoupper(Str::random(5));
+        $attributes['status'] = $attributes['status'] ?? 'unpaid';
+        $attributes['issued_at'] = now();
+
+        return new TicketResource(Ticket::create($attributes));
     }
 
     public function show(Ticket $ticket)
