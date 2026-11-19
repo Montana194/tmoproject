@@ -16,8 +16,11 @@ class UserResource extends JsonResource
                 'name' => $this->name,
                 'email' => $this->email,
                 'role' => $this->role,
-                'createdAt' => $this->created_at,
-                'updatedAt' => $this->updated_at,
+                $this->mergeWhen($request->routeIs('v1.users.*'), [
+                    'emailVerifiedAt' => $this->email_verified_at,
+                    'createdAt' => $this->created_at,
+                    'updatedAt' => $this->updated_at,
+                ]),
             ],
             'links' => [
                 'self' => route('v1.users.show', ['user' => $this->id]),
