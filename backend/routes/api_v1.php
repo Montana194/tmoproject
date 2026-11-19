@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DriverController;
+use App\Http\Controllers\Api\V1\DriverTicketsController;
 use App\Http\Controllers\Api\V1\TicketController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,4 +18,5 @@ Route::middleware('auth:sanctum')->name('v1.')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::apiResource('tickets', TicketController::class)->only(['index', 'show']);
     Route::apiResource('drivers', DriverController::class)->only(['index', 'show']);
+    Route::apiResource('drivers.tickets', DriverTicketsController::class)->only(['index']);
 });
