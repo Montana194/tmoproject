@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Filters\V1\TicketFilter;
 use App\Http\Requests\Api\V1\ReplaceTicketRequest;
 use App\Http\Requests\Api\V1\StoreTicketRequest;
+use App\Http\Requests\Api\V1\UpdateTicketRequest;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
 use Illuminate\Support\Str;
@@ -38,6 +39,13 @@ class TicketController extends ApiController
         }
 
         return new TicketResource($ticket);
+    }
+
+    public function update(UpdateTicketRequest $request, Ticket $ticket)
+    {
+        $ticket->update($request->mappedAttributes());
+
+        return new TicketResource($ticket->fresh());
     }
 
     public function replace(ReplaceTicketRequest $request, Ticket $ticket)
