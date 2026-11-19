@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DriverController;
+use App\Http\Controllers\Api\V1\TicketController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', fn () => response()->json([
@@ -11,6 +13,8 @@ Route::get('/health', fn () => response()->json([
 
 Route::post('/login', [AuthController::class, 'login']);
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware('auth:sanctum')->name('v1.')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::apiResource('tickets', TicketController::class)->only(['index', 'show']);
+    Route::apiResource('drivers', DriverController::class)->only(['index', 'show']);
 });
