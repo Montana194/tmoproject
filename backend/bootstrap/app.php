@@ -31,4 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        $exceptions->render(function (\Throwable $e, Request $request) {
+            return \App\Exceptions\Api\V1\ApiExceptions::handle($e, $request);
+        });
     })->create();
