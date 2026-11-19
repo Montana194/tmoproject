@@ -38,4 +38,11 @@ class TicketController extends ApiController
 
         return new TicketResource($ticket);
     }
+
+    public function destroy(Ticket $ticket)
+    {
+        $ticket->delete();
+
+        return $this->ok('Ticket successfully deleted.');
+    }
 }
