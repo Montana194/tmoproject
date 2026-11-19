@@ -20,5 +20,7 @@ Route::middleware('auth:sanctum')->name('v1.')->group(function () {
     Route::put('tickets/{ticket}', [TicketController::class, 'replace']);
     Route::patch('tickets/{ticket}', [TicketController::class, 'update']);
     Route::apiResource('drivers', DriverController::class)->only(['index', 'show']);
-    Route::apiResource('drivers.tickets', DriverTicketsController::class)->only(['index']);
+    Route::apiResource('drivers.tickets', DriverTicketsController::class)->except(['update']);
+    Route::put('drivers/{driver}/tickets/{ticket}', [DriverTicketsController::class, 'replace']);
+    Route::patch('drivers/{driver}/tickets/{ticket}', [DriverTicketsController::class, 'update']);
 });
