@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\User;
+use App\Permissions\V1\Abilities;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -24,7 +25,7 @@ class AuthController extends ApiController
         return $this->ok('Authenticated', [
             'token' => $user->createToken(
                 'API token for ' . $user->email,
-                ['*'],
+                Abilities::getAbilities($user),
                 now()->addMonth()
             )->plainTextToken,
         ]);
