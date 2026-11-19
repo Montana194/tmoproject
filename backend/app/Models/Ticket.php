@@ -1,6 +1,8 @@
 <?php
 namespace App\Models;
 
+use App\Http\Filters\V1\QueryFilter;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -11,4 +13,5 @@ class Ticket extends Model
     protected function casts(): array { return ['issued_at' => 'datetime', 'fine_amount' => 'decimal:2']; }
     public function driver(): BelongsTo { return $this->belongsTo(Driver::class)->withTrashed(); }
     public function officer(): BelongsTo { return $this->belongsTo(User::class, 'officer_id'); }
+    public function scopeFilter(Builder $builder, QueryFilter $filters): Builder { return $filters->apply($builder); }
 }

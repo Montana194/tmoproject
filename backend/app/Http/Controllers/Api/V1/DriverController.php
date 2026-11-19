@@ -2,20 +2,15 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Http\Filters\V1\DriverFilter;
 use App\Http\Resources\V1\DriverResource;
 use App\Models\Driver;
 
 class DriverController extends ApiController
 {
-    public function index()
+    public function index(DriverFilter $filters)
     {
-        $query = Driver::query();
-
-        if ($this->include('tickets')) {
-            $query->with('tickets');
-        }
-
-        return DriverResource::collection($query->paginate(15));
+        return DriverResource::collection(Driver::filter($filters)->paginate(15));
     }
 
     public function show(Driver $driver)
