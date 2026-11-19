@@ -17,6 +17,7 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware('auth:sanctum')->name('v1.')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::apiResource('tickets', TicketController::class)->except(['update']);
+    Route::put('tickets/{ticket}', [TicketController::class, 'replace']);
     Route::apiResource('drivers', DriverController::class)->only(['index', 'show']);
     Route::apiResource('drivers.tickets', DriverTicketsController::class)->only(['index']);
 });
