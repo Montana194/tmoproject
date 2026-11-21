@@ -155,3 +155,4 @@ Driver response formats match the administrator read endpoints. Only `officer` a
 An officer's web login returns 403 and creates no authenticated session. Existing officer sessions and bearer tokens are denied access to `/api/user`, `/api/dashboard`, `/api/officers`, and `/api/drivers`. Missing, expired or revoked mobile tokens return 401; wrong roles/scopes or session-only access are denied. There are no mobile driver create/update/delete endpoints.
 
 This separates administrator and officer access. A bearer token is still a credential that can be used by an HTTP client; no device attestation or installed-app verification is implemented.
+

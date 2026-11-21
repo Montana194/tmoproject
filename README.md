@@ -176,3 +176,4 @@ Create React App was used as requested. `npm audit fix` applied compatible updat
 - `postman` and `docs`: API collection and examples.
 
 The original `project.txt` was preserved. Only unused generated welcome/demo UI files were removed.
+

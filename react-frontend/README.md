@@ -7,3 +7,4 @@ Start: npm.cmd start
 Build: npm.cmd run build
 
 All application components use JavaScript and JSX.
+
