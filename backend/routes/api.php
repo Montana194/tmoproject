@@ -37,6 +37,8 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::get('/reports', [OperationsController::class, 'reports']);
     Route::get('/officers', [OfficerController::class, 'index']);
     Route::post('/officers', [OfficerController::class, 'store']);
+    Route::put('/officers/{officer}', [OfficerController::class, 'update'])->whereNumber('officer');
+    Route::delete('/officers/{officer}', [OfficerController::class, 'destroy'])->whereNumber('officer');
     Route::get('/drivers', [DriverController::class, 'index']);
     Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
     Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');

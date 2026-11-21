@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { createOfficer, listOfficers } from '../api/officers';
+import { createOfficer, deleteOfficer, listOfficers, updateOfficer } from '../api/officers';
 import { errorMessage } from '../api/client';
 import Pagination from '../components/Pagination';
 
 const emptyOfficer = { name: '', email: '', password: '', password_confirmation: '' };
+const emptyPasswordEdit = { password: '', password_confirmation: '' };
 const fields = [
   ['name', 'Full name', 'text', 'name', 255],
   ['email', 'Email address', 'email', 'off', 255],
@@ -70,6 +71,16 @@ function validateOfficer(values) {
   return errors;
 }
 
+function validatePasswordOnly(values) {
+  const errors = {};
+  if (!values.password || values.password.length < 8) errors.password = 'Use at least 8 characters.';
+  if (values.password && values.password.length > 72) errors.password = 'Use no more than 72 characters.';
+  if (!values.password_confirmation || values.password_confirmation !== values.password) {
+    errors.password_confirmation = 'Passwords must match.';
+  }
+  return errors;
+}
+
 export default function Officers() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -83,6 +94,16 @@ export default function Officers() {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState('');
+
+  // Edit officer password state
+  const [editingOfficer, setEditingOfficer] = useState(null);
+  const [editValues, setEditValues] = useState(emptyPasswordEdit);
+  const [editErrors, setEditErrors] = useState({});
+  const [editFormError, setEditFormError] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+
+  // Delete officer state
+  const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -128,6 +149,21 @@ export default function Officers() {
     setFormError('');
   }
 
+  function openEditModal(officer) {
+    setEditingOfficer(officer);
+    setEditValues(emptyPasswordEdit);
+    setEditErrors({});
+    setEditFormError('');
+    setSuccess('');
+  }
+
+  function closeEditModal() {
+    setEditingOfficer(null);
+    setEditValues(emptyPasswordEdit);
+    setEditErrors({});
+    setEditFormError('');
+  }
+
   async function submit(event) {
     event.preventDefault();
     const clean = { ...values, name: values.name.trim(), email: values.email.trim() };
@@ -171,14 +207,62 @@ export default function Officers() {
     }
   }
 
+  async function submitPasswordEdit(event) {
+    event.preventDefault();
+    if (!editingOfficer) return;
+    const validation = validatePasswordOnly(editValues);
+    setEditErrors(validation);
+    setEditFormError('');
+    setSuccess('');
+    if (Object.keys(validation).length) return;
+
+    setEditBusy(true);
+    try {
+      await updateOfficer(editingOfficer.id, editValues);
+      setSuccess(`Password updated for ${editingOfficer.name}. The new password is now active on the mobile app.`);
+      closeEditModal();
+      setRefresh(v => v + 1);
+    } catch (error) {
+      setEditFormError(errorMessage(error));
+      setEditErrors(error.response?.data?.errors || {});
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  async function handleDeleteOfficer(officer) {
+    if (!window.confirm(`Delete TMO officer ${officer.name} (${officer.email})? They will no longer be able to sign in to the mobile app.`)) {
+      return;
+    }
+    setDeletingId(officer.id);
+    setListError('');
+    setSuccess('');
+    try {
+      await deleteOfficer(officer.id);
+      const cached = getCachedOfficers().filter(o => o.id !== officer.id);
+      saveCachedOfficers(cached);
+      setData(prev => prev ? {
+        ...prev,
+        data: (prev.data || []).filter(o => o.id !== officer.id),
+        total: Math.max(0, (prev.total || 1) - 1),
+      } : prev);
+      setSuccess(`${officer.name} has been removed from TMO officers.`);
+      setRefresh(v => v + 1);
+    } catch (error) {
+      setListError(errorMessage(error));
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return <>
     <div className="page-heading">
       <div>
         <div className="eyebrow">OFFICER MANAGEMENT</div>
         <h1>TMO officers</h1>
-        <p className="muted">Create officer accounts for access to the TrafficGuard mobile app.</p>
+        <p className="muted">Create, update passwords, and manage officer accounts for the TrafficGuard mobile app.</p>
       </div>
-      {!showForm && <button className="button primary" onClick={() => { setShowForm(true); setSuccess(''); }}>+ Add TMO officer</button>}
+      {!showForm && <button className="button primary" onClick={() => { setShowForm(true); setEditingOfficer(null); setSuccess(''); }}>+ Add TMO officer</button>}
     </div>
     {success && <div className="success" role="status">{success}</div>}
     {showForm && <form className="panel driver-form" onSubmit={submit} noValidate>
@@ -214,6 +298,58 @@ export default function Officers() {
         <button className="button primary" disabled={busy}>{busy ? 'Creating officer…' : 'Create officer'}</button>
       </div>
     </form>}
+
+    {editingOfficer && (
+      <form className="panel driver-form" onSubmit={submitPasswordEdit} noValidate>
+        <div className="panel-heading">
+          <div>
+            <h2>Change password for {editingOfficer.name}</h2>
+            <p className="muted">Set a new password for {editingOfficer.email}. Their active mobile app session will require signing in again.</p>
+          </div>
+        </div>
+        {editFormError && <div className="error" role="alert">{editFormError}</div>}
+        <div className="form-grid">
+          <div>
+            <label htmlFor="edit-officer-password">New password</label>
+            <input
+              id="edit-officer-password"
+              type="password"
+              autoComplete="new-password"
+              maxLength={72}
+              minLength={8}
+              required
+              disabled={editBusy}
+              value={editValues.password}
+              aria-invalid={!!editErrors.password}
+              onChange={e => setEditValues({ ...editValues, password: e.target.value })}
+            />
+            {!editErrors.password && <small className="muted">Use at least 8 characters.</small>}
+            {editErrors.password && <small className="field-error">{[].concat(editErrors.password).join(' ')}</small>}
+          </div>
+          <div>
+            <label htmlFor="edit-officer-password-confirm">Confirm new password</label>
+            <input
+              id="edit-officer-password-confirm"
+              type="password"
+              autoComplete="new-password"
+              maxLength={72}
+              minLength={8}
+              required
+              disabled={editBusy}
+              value={editValues.password_confirmation}
+              aria-invalid={!!editErrors.password_confirmation}
+              onChange={e => setEditValues({ ...editValues, password_confirmation: e.target.value })}
+            />
+            {editErrors.password_confirmation && <small className="field-error">{[].concat(editErrors.password_confirmation).join(' ')}</small>}
+          </div>
+        </div>
+        <div className="form-actions">
+          <button className="button secondary" type="button" disabled={editBusy} onClick={closeEditModal}>Cancel</button>
+          <button className="button primary" disabled={editBusy}>{editBusy ? 'Saving password…' : 'Save password'}</button>
+        </div>
+      </form>
+    )}
+
     <section className="panel" aria-label="TMO officer accounts">
       <div className="filters">
         <div className="search-field">
@@ -246,6 +382,7 @@ export default function Officers() {
                   <th>Email address</th>
                   <th>Access</th>
                   <th>Added</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -255,6 +392,27 @@ export default function Officers() {
                     <td>{officer.email}</td>
                     <td><span className="badge green">Mobile app only</span></td>
                     <td>{officer.created_at ? new Date(officer.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td>
+                    <td>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="button secondary"
+                          style={{ padding: '6px 12px', fontSize: '12px' }}
+                          onClick={() => openEditModal(officer)}
+                        >
+                          Edit password
+                        </button>
+                        <button
+                          type="button"
+                          className="button danger"
+                          style={{ padding: '6px 12px', fontSize: '12px' }}
+                          disabled={deletingId === officer.id}
+                          onClick={() => handleDeleteOfficer(officer)}
+                        >
+                          {deletingId === officer.id ? 'Deleting…' : 'Delete'}
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

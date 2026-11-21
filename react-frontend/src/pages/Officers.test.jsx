@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import Officers from './Officers';
 import { createOfficer, listOfficers } from '../api/officers';
 
-jest.mock('../api/officers', () => ({ createOfficer: jest.fn(), listOfficers: jest.fn() }));
+jest.mock('../api/officers', () => ({ createOfficer: jest.fn(), listOfficers: jest.fn(), updateOfficer: jest.fn(), deleteOfficer: jest.fn() }));
 jest.mock('../api/client', () => ({ errorMessage: error => error.response?.data?.message || 'Request failed' }));
 
 beforeEach(() => {
