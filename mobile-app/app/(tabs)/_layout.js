@@ -87,6 +87,14 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="scan"
+        options={{
+          title: 'AI License Scanner',
+          tabBarLabel: 'AI Scan',
+          tabBarIcon: ({ color }) => <Icon symbol="??" />,
+        }}
+      />
+      <Tabs.Screen
         name="register"
         options={{
           href: null, title: 'Register Driver',

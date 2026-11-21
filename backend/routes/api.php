@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\LicenseScannerController;
 use App\Http\Controllers\OfficerController;
 use App\Http\Controllers\MobileAuthController;
 use App\Http\Controllers\TicketController;
@@ -19,6 +20,7 @@ Route::middleware('web')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/dashboard', [OperationsController::class, 'mobileDashboard']);
         Route::get('/drivers', [DriverController::class, 'index']);
+        Route::post('/scan-license', [LicenseScannerController::class, 'scan'])->middleware('throttle:30,1');
         Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
         Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
         Route::get('/tickets', [TicketController::class, 'index']);
@@ -55,6 +57,7 @@ Route::prefix('mobile')->group(function () {
         Route::get('/tickets', [TicketController::class, 'index']);
         Route::post('/tickets', [TicketController::class, 'store'])->middleware('throttle:30,1');
         Route::get('/drivers', [DriverController::class, 'index']);
+        Route::post('/scan-license', [LicenseScannerController::class, 'scan'])->middleware('throttle:30,1');
         Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
         Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
     });

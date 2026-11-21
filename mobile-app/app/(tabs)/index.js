@@ -136,6 +136,13 @@ export default function DashboardScreen() {
 
       <View style={styles.quickActions}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>
+        <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(tabs)/scan')}>
+          <Text style={styles.actionIcon}>??</Text>
+          <View>
+            <Text style={styles.actionTitle}>AI License Scanner</Text>
+            <Text style={styles.actionSub}>Scan LTO license or plate with OCR</Text>
+          </View>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.actionBtn} onPress={() => router.push('/(tabs)/issue')}>
           <Text style={styles.actionIcon}>▤</Text>
           <View>

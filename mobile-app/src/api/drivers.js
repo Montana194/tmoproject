@@ -9,5 +9,5 @@ export const getDriver = (id) =>
 export const getDriverTickets = (id, page = 1) =>
   api.get(`/api/mobile/drivers/${id}/tickets`, { params: { page } });
 
-export const registerDriver = (data) =>
-  api.post('/api/mobile/drivers', data);
+export const scanLicense = (data) =>
+  api.post('/api/mobile/scan-license', data);
