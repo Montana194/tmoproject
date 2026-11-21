@@ -4,7 +4,8 @@ import {
   ScrollView, ActivityIndicator, Modal, FlatList,
   KeyboardAvoidingView, Platform, Alert,
 } from 'react-native';
-import { searchDrivers } from '../../src/api/drivers';
+import { useLocalSearchParams } from 'expo-router';
+import { getDriver, searchDrivers } from '../../src/api/drivers';
 import { issueTicket } from '../../src/api/tickets';
 import { errorMessage } from '../../src/api/client';
 
@@ -41,6 +42,7 @@ const FINES = {
 const empty = { driver_id: '', violation: '', location: '', fine_amount: '', remarks: '' };
 
 export default function IssueTicketScreen() {
+  const { driver_id: preselectedDriverId } = useLocalSearchParams();
   const [values, setValues] = useState(empty);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -58,6 +60,18 @@ export default function IssueTicketScreen() {
   const [showViolationPicker, setShowViolationPicker] = useState(false);
 
   const searchTimer = useRef(null);
+
+  useEffect(() => {
+    if (!preselectedDriverId) return;
+    getDriver(preselectedDriverId).then(res => {
+      const d = res?.data?.data;
+      if (d) {
+        setSelectedDriver(d);
+        setValues(v => ({ ...v, driver_id: String(d.id) }));
+        setErrors(e => ({ ...e, driver_id: undefined }));
+      }
+    }).catch(() => {});
+  }, [preselectedDriverId]);
 
   useEffect(() => {
     if (!showDriverPicker) return;
