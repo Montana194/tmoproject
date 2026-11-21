@@ -11,3 +11,6 @@ export const getDriverTickets = (id, page = 1) =>
 
 export const scanLicense = (data) =>
   api.post('/api/mobile/scan-license', data);
+
+export const quickCreateRoadsideDriver = (data) =>
+  api.post('/api/mobile/quick-roadside-driver', data);

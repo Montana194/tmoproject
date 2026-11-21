@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, Image, Alert,
+  ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, Image, Alert, Switch,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { scanLicense } from '../../src/api/drivers';
+import { quickCreateRoadsideDriver, scanLicense } from '../../src/api/drivers';
 import { errorMessage } from '../../src/api/client';
 
 async function runCloudOcr(base64Data, mimeType = 'image/jpeg') {
@@ -32,6 +32,15 @@ async function runCloudOcr(base64Data, mimeType = 'image/jpeg') {
   return parsed.trim();
 }
 
+const emptyQuickForm = {
+  first_name: '',
+  last_name: '',
+  license_number: '',
+  phone: '',
+  date_of_birth: '1995-01-01',
+  address: 'Bongabong, Oriental Mindoro',
+};
+
 export default function ScanLicenseScreen() {
   const [photoUri, setPhotoUri] = useState('');
   const [licenseInput, setLicenseInput] = useState('');
@@ -41,6 +50,26 @@ export default function ScanLicenseScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+
+  // Quick Roadside Profile & Ticket state
+  const [showQuickForm, setShowQuickForm] = useState(false);
+  const [noLicense, setNoLicense] = useState(false);
+  const [quickForm, setQuickForm] = useState(emptyQuickForm);
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickError, setQuickError] = useState('');
+
+  function applyExtractedProfile(data, fallbackLicense = '') {
+    const prof = data?.extracted_profile || {};
+    const detectedLic = data?.detected_license || fallbackLicense || '';
+    setQuickForm(prev => ({
+      ...prev,
+      first_name: prof.first_name || prev.first_name || '',
+      last_name: prof.last_name || prev.last_name || '',
+      license_number: detectedLic || prof.license_number || prev.license_number || '',
+      date_of_birth: prof.date_of_birth || prev.date_of_birth || '1995-01-01',
+      address: prof.address || prev.address || 'Bongabong, Oriental Mindoro',
+    }));
+  }
 
   async function verifyWithBackend(ocrText, manualLicense = '') {
     setBusy(true);
@@ -54,6 +83,12 @@ export default function ScanLicenseScreen() {
       setResult(data);
       if (data.detected_license && !manualLicense) {
         setLicenseInput(data.detected_license);
+      }
+      if (data.scan_status === 'not_found') {
+        applyExtractedProfile(data, manualLicense);
+        setShowQuickForm(true);
+      } else {
+        setShowQuickForm(false);
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -71,19 +106,21 @@ export default function ScanLicenseScreen() {
     setLicenseInput('');
 
     if (!asset.base64) {
-      setError('Photo captured, but image data could not be read. Enter license number below.');
+      setError('Photo captured. Fill in the Quick Roadside Profile below to issue a ticket.');
+      setShowQuickForm(true);
       return;
     }
 
     setScanning(true);
-    setStatusText('Analyzing license photo with AI OCR…');
+    setStatusText('Analyzing ID / license photo with AI OCR…');
     try {
       const extracted = await runCloudOcr(asset.base64, asset.mimeType || 'image/jpeg');
       setRawText(extracted);
       setStatusText('Matching with Bongabong TMO registry…');
       await verifyWithBackend(extracted, '');
     } catch (e) {
-      setError('Could not auto-read text from the photo. Please retake in better lighting or type the license number below.');
+      setError('Could not auto-read text from the photo. You can fill in the Quick Roadside Profile below.');
+      setShowQuickForm(true);
     } finally {
       setScanning(false);
       setStatusText('');
@@ -94,7 +131,7 @@ export default function ScanLicenseScreen() {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Camera Permission', 'Please allow camera access so TrafficGuard can scan licenses.');
+        Alert.alert('Camera Permission', 'Please allow camera access so TrafficGuard can scan IDs and licenses.');
         return;
       }
       const picked = await ImagePicker.launchCameraAsync({
@@ -132,10 +169,57 @@ export default function ScanLicenseScreen() {
 
   function handleManualVerify() {
     if (!licenseInput.trim() && !rawText.trim()) {
-      setError('Capture a license photo or enter a license number first.');
+      setError('Capture an ID photo, enter a license number, or tap "No License / Unregistered Driver" below.');
       return;
     }
     verifyWithBackend(rawText.trim(), licenseInput.trim());
+  }
+
+  function openUnlicensedQuickMode() {
+    setResult(null);
+    setNoLicense(true);
+    setShowQuickForm(true);
+    setQuickError('');
+  }
+
+  async function handleQuickCreateAndTicket() {
+    setQuickError('');
+    if (!quickForm.first_name.trim() || !quickForm.last_name.trim()) {
+      setQuickError('Please enter the driver’s first name and last name.');
+      return;
+    }
+    if (!/^(09\d{9}|\+639\d{9})$/.test(quickForm.phone.trim())) {
+      setQuickError('Enter a valid mobile number (e.g. 09171234567).');
+      return;
+    }
+    if (!noLicense && !quickForm.license_number.trim()) {
+      setQuickError('Enter a license/ID number or turn ON "Driver has No License".');
+      return;
+    }
+
+    setQuickBusy(true);
+    try {
+      const res = await quickCreateRoadsideDriver({
+        first_name: quickForm.first_name.trim(),
+        last_name: quickForm.last_name.trim(),
+        license_number: noLicense ? '' : quickForm.license_number.trim().toUpperCase(),
+        no_license: noLicense,
+        phone: quickForm.phone.trim(),
+        date_of_birth: quickForm.date_of_birth.trim() || '1995-01-01',
+        address: quickForm.address.trim() || 'Bongabong, Oriental Mindoro',
+      });
+
+      const createdDriver = res.data.data;
+      const params = { driver_id: String(createdDriver.id) };
+      if (noLicense) {
+        params.preset_violation = 'No license';
+      }
+      router.push({ pathname: '/(tabs)/issue', params });
+    } catch (e) {
+      setQuickError(errorMessage(e));
+    } finally {
+      setQuickBusy(false);
+    }
   }
 
   function reset() {
@@ -145,6 +229,10 @@ export default function ScanLicenseScreen() {
     setResult(null);
     setError('');
     setStatusText('');
+    setShowQuickForm(false);
+    setNoLicense(false);
+    setQuickForm(emptyQuickForm);
+    setQuickError('');
   }
 
   const driver = result?.driver;
@@ -158,18 +246,18 @@ export default function ScanLicenseScreen() {
         <View style={styles.card}>
           <View style={styles.badgeRow}>
             <View style={styles.aiBadge}>
-              <Text style={styles.aiBadgeText}>AI OCR · COMPUTER VISION</Text>
+              <Text style={styles.aiBadgeText}>AI OCR AUTO-FILL · ROADSIDE TICKET</Text>
             </View>
-            {(result || licenseInput || photoUri) ? (
+            {(result || licenseInput || photoUri || showQuickForm) ? (
               <TouchableOpacity onPress={reset}>
                 <Text style={styles.resetText}>Reset</Text>
               </TouchableOpacity>
             ) : null}
           </View>
 
-          <Text style={styles.title}>Scan Driver’s License or Plate</Text>
+          <Text style={styles.title}>AI License / ID Scanner</Text>
           <Text style={styles.sub}>
-            Use your camera to scan an LTO Driver’s License or vehicle plate. AI OCR extracts the license number and verifies violation history instantly.
+            Scan any LTO Driver’s License, valid ID, or vehicle plate. If the driver is unregistered or has no license, AI OCR auto-fills their Roadside Profile for instant ticketing.
           </Text>
 
           <View style={styles.btnStack}>
@@ -179,7 +267,7 @@ export default function ScanLicenseScreen() {
               disabled={scanning || busy}
             >
               <Text style={styles.primaryBtnText}>
-                {scanning ? 'Scanning with AI…' : '📷 Capture License / Plate Photo'}
+                {scanning ? 'Scanning with AI…' : '📷 Capture License / ID / Plate'}
               </Text>
             </TouchableOpacity>
 
@@ -189,6 +277,14 @@ export default function ScanLicenseScreen() {
               disabled={scanning || busy}
             >
               <Text style={styles.secondaryBtnText}>🖼️ Choose Photo from Gallery</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.amberBtn}
+              onPress={openUnlicensedQuickMode}
+              disabled={scanning || busy}
+            >
+              <Text style={styles.amberBtnText}>⚡ No License / Unregistered Driver (Quick Ticket)</Text>
             </TouchableOpacity>
           </View>
 
@@ -217,7 +313,7 @@ export default function ScanLicenseScreen() {
 
           {!!rawText && (
             <View style={styles.rawBox}>
-              <Text style={styles.rawLabel}>Extracted OCR Text:</Text>
+              <Text style={styles.rawLabel}>Extracted AI OCR Text:</Text>
               <Text style={styles.rawContent} numberOfLines={4}>{rawText}</Text>
             </View>
           )}
@@ -232,7 +328,7 @@ export default function ScanLicenseScreen() {
             {busy ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.primaryBtnText}>🔍 Verify Driver Record</Text>
+              <Text style={styles.primaryBtnText}>🔍 Check Registry / Auto-Fill</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -266,7 +362,7 @@ export default function ScanLicenseScreen() {
             <Text style={styles.detailRow}>Contact: <Text style={styles.detailVal}>{driver.phone}</Text></Text>
             <Text style={styles.detailRow}>Total Tickets: <Text style={styles.detailVal}>{driver.tickets_count}</Text></Text>
 
-            {!driver.deleted_at && driver.status !== 'pending' && (
+            {!driver.deleted_at && (
               <TouchableOpacity
                 style={[styles.primaryBtn, { marginTop: 14 }]}
                 onPress={() => router.push({ pathname: '/(tabs)/issue', params: { driver_id: String(driver.id) } })}
@@ -277,12 +373,113 @@ export default function ScanLicenseScreen() {
           </View>
         )}
 
-        {result && result.scan_status === 'not_found' && (
-          <View style={styles.card}>
-            <Text style={styles.notFoundTitle}>No Matching Driver Found</Text>
-            <Text style={styles.sub}>
-              No registered driver matched "{result.detected_license || licenseInput || 'the scanned photo'}". Drivers must create an account at tmotrafficguard.online and be confirmed by the Administrator.
+        {showQuickForm && (
+          <View style={[styles.card, styles.quickCard]}>
+            <View style={styles.badgeRow}>
+              <View style={[styles.aiBadge, { backgroundColor: '#FEF3C7' }]}>
+                <Text style={[styles.aiBadgeText, { color: '#B45309' }]}>
+                  ⚡ QUICK ROADSIDE PROFILE & TICKET
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.title}>
+              {result?.scan_status === 'not_found'
+                ? 'Driver Not Registered — Quick Capture'
+                : 'Unlicensed / Roadside Driver Capture'}
             </Text>
+            <Text style={styles.sub}>
+              Fields found on the scanned ID are auto-filled below. Complete the driver’s info to create their record and issue a ticket immediately.
+            </Text>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={styles.switchTitle}>🚫 Driver has NO License</Text>
+                <Text style={styles.switchSub}>
+                  Auto-generates tracking code (NOLC) and pre-selects "No license" violation (₱1,000)
+                </Text>
+              </View>
+              <Switch
+                value={noLicense}
+                onValueChange={setNoLicense}
+                trackColor={{ false: '#D1D5DB', true: '#93C5FD' }}
+                thumbColor={noLicense ? '#1B4FD8' : '#F3F4F6'}
+              />
+            </View>
+
+            <Text style={styles.label}>First Name *</Text>
+            <TextInput
+              style={styles.input}
+              value={quickForm.first_name}
+              onChangeText={(v) => setQuickForm({ ...quickForm, first_name: v })}
+              placeholder="e.g. Juan"
+              placeholderTextColor="#9CA3AF"
+            />
+
+            <Text style={styles.label}>Last Name *</Text>
+            <TextInput
+              style={styles.input}
+              value={quickForm.last_name}
+              onChangeText={(v) => setQuickForm({ ...quickForm, last_name: v })}
+              placeholder="e.g. Dela Cruz"
+              placeholderTextColor="#9CA3AF"
+            />
+
+            {!noLicense && (
+              <>
+                <Text style={styles.label}>License / Valid ID / Plate Number *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={quickForm.license_number}
+                  onChangeText={(v) => setQuickForm({ ...quickForm, license_number: v.toUpperCase() })}
+                  placeholder="e.g. D01-23-456789 or PLATE-ABC123"
+                  autoCapitalize="characters"
+                  placeholderTextColor="#9CA3AF"
+                />
+              </>
+            )}
+
+            <Text style={styles.label}>Mobile Number (for SMS citation notice) *</Text>
+            <TextInput
+              style={styles.input}
+              value={quickForm.phone}
+              onChangeText={(v) => setQuickForm({ ...quickForm, phone: v })}
+              placeholder="09171234567"
+              keyboardType="phone-pad"
+              placeholderTextColor="#9CA3AF"
+            />
+
+            <Text style={styles.label}>Date of Birth (YYYY-MM-DD)</Text>
+            <TextInput
+              style={styles.input}
+              value={quickForm.date_of_birth}
+              onChangeText={(v) => setQuickForm({ ...quickForm, date_of_birth: v })}
+              placeholder="1995-01-01"
+              placeholderTextColor="#9CA3AF"
+            />
+
+            <Text style={styles.label}>Address *</Text>
+            <TextInput
+              style={styles.input}
+              value={quickForm.address}
+              onChangeText={(v) => setQuickForm({ ...quickForm, address: v })}
+              placeholder="Barangay, Bongabong, Oriental Mindoro"
+              placeholderTextColor="#9CA3AF"
+            />
+
+            {!!quickError && <Text style={styles.errorText}>{quickError}</Text>}
+
+            <TouchableOpacity
+              style={[styles.primaryBtn, quickBusy && { opacity: 0.65 }]}
+              onPress={handleQuickCreateAndTicket}
+              disabled={quickBusy}
+            >
+              {quickBusy ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.primaryBtnText}>⚡ Save Profile & Issue Ticket Now →</Text>
+              )}
+            </TouchableOpacity>
           </View>
         )}
       </ScrollView>
@@ -291,8 +488,9 @@ export default function ScanLicenseScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 14, paddingBottom: 32 },
+  content: { padding: 16, gap: 14, paddingBottom: 36 },
   card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, borderWidth: 1, borderColor: '#E5E7EB' },
+  quickCard: { borderColor: '#F59E0B', borderWidth: 1.5 },
   badgeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   aiBadge: { backgroundColor: '#DBEAFE', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   aiBadgeText: { color: '#1D4ED8', fontSize: 11, fontWeight: '700' },
@@ -309,6 +507,15 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   secondaryBtn: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
   secondaryBtnText: { color: '#1D4ED8', fontWeight: '700', fontSize: 14 },
+  amberBtn: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
+  amberBtnText: { color: '#B45309', fontWeight: '700', fontSize: 13 },
+  switchRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A',
+    borderRadius: 10, padding: 12, marginBottom: 14,
+  },
+  switchTitle: { fontSize: 14, fontWeight: '700', color: '#92400E' },
+  switchSub: { fontSize: 12, color: '#B45309', marginTop: 2, lineHeight: 16 },
   preview: { width: '100%', height: 190, borderRadius: 10, marginTop: 14, borderWidth: 1, borderColor: '#E5E7EB' },
   statusRowBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, backgroundColor: '#EFF6FF', padding: 10, borderRadius: 8 },
   statusText: { color: '#1D4ED8', fontSize: 13, fontWeight: '600' },
@@ -328,5 +535,4 @@ const styles = StyleSheet.create({
   statusBadgeText: { fontSize: 11, fontWeight: '700', color: '#111827' },
   detailRow: { fontSize: 14, color: '#4B5563', marginBottom: 4 },
   detailVal: { fontWeight: '600', color: '#111827' },
-  notFoundTitle: { fontSize: 16, fontWeight: '700', color: '#B45309', marginBottom: 6 },
 });

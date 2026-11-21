@@ -21,6 +21,7 @@ Route::middleware('web')->group(function () {
         Route::get('/dashboard', [OperationsController::class, 'mobileDashboard']);
         Route::get('/drivers', [DriverController::class, 'index']);
         Route::post('/scan-license', [LicenseScannerController::class, 'scan'])->middleware('throttle:30,1');
+        Route::post('/quick-roadside-driver', [LicenseScannerController::class, 'quickCreate'])->middleware('throttle:30,1');
         Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
         Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
         Route::get('/tickets', [TicketController::class, 'index']);
@@ -60,6 +61,7 @@ Route::prefix('mobile')->group(function () {
         Route::post('/tickets', [TicketController::class, 'store'])->middleware('throttle:30,1');
         Route::get('/drivers', [DriverController::class, 'index']);
         Route::post('/scan-license', [LicenseScannerController::class, 'scan'])->middleware('throttle:30,1');
+        Route::post('/quick-roadside-driver', [LicenseScannerController::class, 'quickCreate'])->middleware('throttle:30,1');
         Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
         Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
     });

@@ -42,7 +42,7 @@ const FINES = {
 const empty = { driver_id: '', violation: '', location: '', fine_amount: '', remarks: '' };
 
 export default function IssueTicketScreen() {
-  const { driver_id: preselectedDriverId } = useLocalSearchParams();
+  const { driver_id: preselectedDriverId, preset_violation: presetViolation } = useLocalSearchParams();
   const [values, setValues] = useState(empty);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -71,7 +71,11 @@ export default function IssueTicketScreen() {
         setErrors(e => ({ ...e, driver_id: undefined }));
       }
     }).catch(() => {});
-  }, [preselectedDriverId]);
+    if (presetViolation && FINES[presetViolation]) {
+      setValues(v => ({ ...v, violation: presetViolation, fine_amount: FINES[presetViolation] }));
+      setErrors(e => ({ ...e, violation: undefined, fine_amount: undefined }));
+    }
+  }, [preselectedDriverId, presetViolation]);
 
   useEffect(() => {
     if (!showDriverPicker) return;

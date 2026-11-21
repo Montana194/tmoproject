@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Driver;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class LicenseScannerController extends Controller
 {
@@ -18,6 +19,7 @@ class LicenseScannerController extends Controller
         $manualLicense = strtoupper(trim($input['license_number'] ?? ''));
 
         $detectedLicense = $manualLicense ?: $this->extractLicenseNumber($rawText);
+        $extractedProfile = $this->extractProfileFromOcr($rawText, $detectedLicense);
 
         $driver = null;
         $matches = collect();
@@ -78,12 +80,52 @@ class LicenseScannerController extends Controller
         return response()->json([
             'data' => [
                 'detected_license' => $detectedLicense ?: null,
+                'extracted_profile' => $extractedProfile,
                 'driver' => $driver,
                 'repeat_offender' => $driver ? $driver->tickets_count >= 2 : false,
                 'matches' => $driver ? [$driver] : $matches->values(),
                 'scan_status' => $driver ? 'matched' : ($matches->isNotEmpty() ? 'multiple_matches' : 'not_found'),
             ],
         ]);
+    }
+
+    public function quickCreate(Request $request)
+    {
+        $noLicense = filter_var($request->input('no_license', false), FILTER_VALIDATE_BOOLEAN);
+        $rawLicense = strtoupper(trim((string) $request->input('license_number', '')));
+
+        if ($noLicense || $rawLicense === '') {
+            do {
+                $rawLicense = 'NOLC-' . now()->format('ymd') . '-' . strtoupper(Str::random(4));
+            } while (Driver::withTrashed()->where('license_number', $rawLicense)->exists());
+        } else {
+            $rawLicense = preg_replace('/[^A-Z0-9-]/', '-', $rawLicense);
+        }
+
+        $request->merge([
+            'license_number' => $rawLicense,
+            'date_of_birth' => $request->input('date_of_birth') ?: '1995-01-01',
+            'address' => trim((string) $request->input('address', '')) ?: 'Bongabong, Oriental Mindoro',
+        ]);
+
+        $validated = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'license_number' => ['required', 'string', 'max:50', 'regex:/^[A-Z0-9-]+$/', 'unique:drivers,license_number'],
+            'phone' => ['required', 'string', 'regex:/^(09\d{9}|\+639\d{9})$/'],
+            'address' => ['required', 'string', 'max:500'],
+            'date_of_birth' => ['required', 'date_format:Y-m-d', 'before:today'],
+        ]);
+
+        $driver = Driver::create(array_merge($validated, [
+            'status' => 'approved',
+        ]));
+
+        return response()->json([
+            'data' => $driver->loadCount('tickets'),
+            'no_license' => $noLicense,
+            'message' => 'Roadside driver profile created and ready for ticketing.',
+        ], 201);
     }
 
     private function extractLicenseNumber(string $text): string
@@ -103,5 +145,64 @@ class LicenseScannerController extends Controller
         }
 
         return '';
+    }
+
+    private function extractProfileFromOcr(string $text, string $detectedLicense): array
+    {
+        $firstName = '';
+        $lastName = '';
+        $dob = '';
+        $address = '';
+
+        if ($text !== '') {
+            // 1. Extract Date of Birth (YYYY/MM/DD or YYYY-MM-DD)
+            if (preg_match('/\b(19\d{2}|20[0-1]\d)[\/\-](0[1-9]|1[0-2])[\/\-](0[1-9]|[12]\d|3[01])\b/', $text, $dm)) {
+                $dob = "{$dm[1]}-{$dm[2]}-{$dm[3]}";
+            }
+
+            // 2. Extract Last Name, First Name (LTO format: LASTNAME, FIRSTNAME MIDDLENAME)
+            $ignoreWords = ['REPUBLIC', 'PHILIPPINES', 'DEPARTMENT', 'TRANSPORTATION', 'LAND', 'OFFICE', 'DRIVER', 'LICENSE', 'NON-PROFESSIONAL', 'PROFESSIONAL', 'NATIONALITY', 'ADDRESS', 'BIRTH', 'WEIGHT', 'HEIGHT', 'BLOOD', 'RESTRICTIONS', 'CONDITIONS', 'EXPIRATION', 'AGENCY'];
+            $lines = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $text)));
+
+            foreach ($lines as $line) {
+                if (str_contains($line, ',')) {
+                    $upper = strtoupper($line);
+                    $skip = false;
+                    foreach ($ignoreWords as $w) {
+                        if (str_contains($upper, $w)) {
+                            $skip = true;
+                            break;
+                        }
+                    }
+                    if (!$skip && preg_match('/^([A-Z\s\-]{2,30}),\s*([A-Z\s\-]{2,40})/', $upper, $nm)) {
+                        $lastName = ucwords(strtolower(trim($nm[1])));
+                        $firstParts = preg_split('/\s+/', trim($nm[2]));
+                        if (count($firstParts) > 1 && strlen(end($firstParts)) >= 2) {
+                            // Keep first name(s), drop trailing middle name if 3+ words
+                            $firstName = ucwords(strtolower(implode(' ', array_slice($firstParts, 0, max(1, count($firstParts) - 1)))));
+                        } else {
+                            $firstName = ucwords(strtolower(trim($nm[2])));
+                        }
+                        break;
+                    }
+                }
+            }
+
+            // 3. Extract Address if line mentions BRGY, ST, POBLACION, BONGABONG, MINDORO
+            foreach ($lines as $line) {
+                if (preg_match('/\b(BRGY|BARANGAY|POBLACION|BONGABONG|MINDORO|STREET|PUROK|SITIO)\b/i', $line)) {
+                    $address = ucwords(strtolower(trim($line)));
+                    break;
+                }
+            }
+        }
+
+        return [
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'license_number' => $detectedLicense,
+            'date_of_birth' => $dob ?: '1995-01-01',
+            'address' => $address ?: 'Bongabong, Oriental Mindoro',
+        ];
     }
 }
