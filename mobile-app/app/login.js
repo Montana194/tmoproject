@@ -4,9 +4,27 @@ import {
   StyleSheet, ActivityIndicator, KeyboardAvoidingView,
   Platform, ScrollView, StatusBar, Image, Modal,
 } from 'react-native';
+import Svg, { Path, Circle, Line } from 'react-native-svg';
 import { router } from 'expo-router';
 import { useAuth } from '../src/context/AuthContext';
-import { errorMessage, getActiveServerUrl, setCustomServerUrl } from '../src/api/client';
+import { DEFAULT_SERVER_URL, errorMessage, getActiveServerUrl, setCustomServerUrl } from '../src/api/client';
+
+function EyeIcon({ visible }) {
+  if (visible) {
+    return (
+      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <Path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+        <Line x1="1" y1="1" x2="23" y2="23" />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <Circle cx="12" cy="12" r="3" />
+    </Svg>
+  );
+}
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -17,9 +35,9 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
 
   // Server URL configuration state
-  const [serverUrl, setServerUrl] = useState('');
+  const [serverUrl, setServerUrl] = useState(DEFAULT_SERVER_URL);
   const [serverModalVisible, setServerModalVisible] = useState(false);
-  const [tempUrl, setTempUrl] = useState('');
+  const [tempUrl, setTempUrl] = useState(DEFAULT_SERVER_URL);
 
   useEffect(() => {
     getActiveServerUrl().then(url => {
@@ -46,12 +64,11 @@ export default function LoginScreen() {
   }
 
   async function saveServerUrl() {
-    if (tempUrl.trim()) {
-      const updated = await setCustomServerUrl(tempUrl.trim());
-      setServerUrl(updated);
-      setServerModalVisible(false);
-      setError('');
-    }
+    const updated = await setCustomServerUrl(tempUrl.trim());
+    setServerUrl(updated);
+    setTempUrl(updated);
+    setServerModalVisible(false);
+    setError('');
   }
 
   return (
@@ -83,7 +100,7 @@ export default function LoginScreen() {
                   style={styles.errorServerBtn}
                   onPress={() => setServerModalVisible(true)}
                 >
-                  <Text style={styles.errorServerBtnText}>⚙ Change Server IP ({serverUrl})</Text>
+                  <Text style={styles.errorServerBtnText}>⚙ Change Server URL ({serverUrl})</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -120,11 +137,11 @@ export default function LoginScreen() {
             />
             <TouchableOpacity
               style={styles.eyeBtn}
-              onPress={() => setShowPassword(!showPassword)}
+              onPress={() => setShowPassword(prev => !prev)}
               accessibilityRole="button"
               accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
             >
-              <Text style={styles.eyeText}>{showPassword ? '🙈' : '👁️'}</Text>
+              <EyeIcon visible={showPassword} />
             </TouchableOpacity>
           </View>
 
@@ -161,14 +178,14 @@ export default function LoginScreen() {
           <View style={styles.modalContent}>
             <Text style={styles.modalTitle}>API Server URL</Text>
             <Text style={styles.modalSub}>
-              Set the backend API address (e.g. http://192.168.1.10:8000). Both your phone and laptop must be on the same Wi-Fi.
+              Default live server is {DEFAULT_SERVER_URL}. Leave blank to reset to default.
             </Text>
 
             <TextInput
               style={styles.modalInput}
               value={tempUrl}
               onChangeText={setTempUrl}
-              placeholder="http://192.168.1.10:8000"
+              placeholder={DEFAULT_SERVER_URL}
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -230,10 +247,8 @@ const styles = StyleSheet.create({
     flex: 1, padding: 13, fontSize: 15, color: '#111827',
   },
   eyeBtn: {
-    paddingHorizontal: 12, paddingVertical: 10,
-  },
-  eyeText: {
-    fontSize: 18,
+    paddingHorizontal: 14, paddingVertical: 12,
+    justifyContent: 'center', alignItems: 'center',
   },
   button: {
     backgroundColor: '#1B4FD8', borderRadius: 10,

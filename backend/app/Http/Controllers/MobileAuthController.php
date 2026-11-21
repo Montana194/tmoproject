@@ -17,7 +17,7 @@ class MobileAuthController extends Controller
             'password' => ['required', 'string'],
             'device_name' => ['required', 'string', 'max:100'],
         ]);
-        $user = User::where('email', strtolower(trim($input['email'])))->first();
+        $user = User::whereRaw('LOWER(email) = ?', [strtolower(trim($input['email']))])->first();
         if (!$user || !Hash::check($input['password'], $user->password)) {
             throw ValidationException::withMessages(['email' => ['The provided credentials are incorrect.']]);
         }

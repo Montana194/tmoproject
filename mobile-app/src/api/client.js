@@ -3,7 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const DEFAULT_SERVER_URL = 'https://tmotrafficguard.online';
 
+const STALE_HOSTS = ['192.168.', '10.', 'localhost', '127.0.0.1', 'trycloudflare.com', 'hostingersite.com', 'loca.lt'];
+
 let currentBaseUrl = null;
+
+function isStaleUrl(url) {
+  if (!url) return false;
+  return STALE_HOSTS.some((h) => url.toLowerCase().includes(h));
+}
 
 export function getBaseUrl() {
   if (currentBaseUrl) return currentBaseUrl;
@@ -29,7 +36,11 @@ export async function getActiveServerUrl() {
   if (!currentBaseUrl) {
     try {
       const saved = await AsyncStorage.getItem('custom_server_url');
-      if (saved) currentBaseUrl = saved;
+      if (saved && isStaleUrl(saved)) {
+        await AsyncStorage.removeItem('custom_server_url');
+      } else if (saved) {
+        currentBaseUrl = saved;
+      }
     } catch (_) {}
   }
   return getBaseUrl();
