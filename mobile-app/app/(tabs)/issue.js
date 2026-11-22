@@ -9,6 +9,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { getDriver, searchDrivers } from '../../src/api/drivers';
 import { issueTicket } from '../../src/api/tickets';
 import { errorMessage } from '../../src/api/client';
+import { sendRealSmsFromDevice } from '../../src/utils/smsRelay';
 
 // Official Bongabong Comprehensive Traffic and Road Safety Code (Series of 2025) — Annex B & Annex C
 export const BONGABONG_VIOLATIONS = [
@@ -246,8 +247,23 @@ export default function IssueTicketScreen() {
         remarks: metaParts.join(' | '),
         request_id: generateUuid(),
       });
+      const created = res.data.data;
+      const targetPhone = created?.driver?.phone || selectedDriver?.phone || '';
+      const smsBody =
+        created?.notification?.message ||
+        `BONGABONG TMO REMINDER: Hi ${selectedDriver.first_name} ${selectedDriver.last_name}, your Traffic Citation Ticket ${created.ticket_number} for [${violationLabels.join(' + ')}] has an amount due of PHP ${Number(totalFine).toFixed(2)}. Please pay at the Bongabong Municipal Treasurer's / TMO Office within 5 working days.`;
+
+      // Automatically transmit real SMS via phone SIM card
+      let smsAutoResult = { ok: false };
+      if (targetPhone) {
+        smsAutoResult = await sendRealSmsFromDevice(targetPhone, smsBody, created?.notification?.id, false);
+      }
+
       setIssuedTicket({
-        ...res.data.data,
+        ...created,
+        _smsDelivered: smsAutoResult.ok,
+        _smsPhone: targetPhone,
+        _smsBody: smsBody,
         _meta: {
           offenseLevel,
           offenseLabel,
@@ -459,7 +475,59 @@ export default function IssueTicketScreen() {
           </View>
         </View>
 
-        <TouchableOpacity style={[styles.submitBtn, { marginTop: 16 }]} onPress={resetForm}>
+        {!!(issuedTicket._smsPhone || d.phone) && (
+          <View
+            style={{
+              marginTop: 14,
+              padding: 12,
+              borderRadius: 10,
+              backgroundColor: issuedTicket._smsDelivered ? '#ECFDF5' : '#EFF6FF',
+              borderWidth: 1,
+              borderColor: issuedTicket._smsDelivered ? '#A7F3D0' : '#BFDBFE',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 13,
+                fontWeight: '700',
+                color: issuedTicket._smsDelivered ? '#065F46' : '#1E3A8A',
+                marginBottom: 8,
+              }}
+            >
+              {issuedTicket._smsDelivered
+                ? `✓ Real SMS Payment Reminder Sent via Phone SIM to ${issuedTicket._smsPhone || d.phone}`
+                : `📲 Driver Registered Mobile: ${issuedTicket._smsPhone || d.phone}`}
+            </Text>
+            <TouchableOpacity
+              style={{
+                backgroundColor: '#059669',
+                borderRadius: 8,
+                paddingVertical: 10,
+                paddingHorizontal: 14,
+                alignItems: 'center',
+              }}
+              onPress={async () => {
+                const res = await sendRealSmsFromDevice(
+                  issuedTicket._smsPhone || d.phone,
+                  issuedTicket._smsBody || issuedTicket.notification?.message,
+                  issuedTicket.notification?.id,
+                  true
+                );
+                if (res.ok) {
+                  setIssuedTicket(prev => ({ ...prev, _smsDelivered: true }));
+                }
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13.5 }}>
+                {issuedTicket._smsDelivered
+                  ? `↻ Resend Real SMS to ${issuedTicket._smsPhone || d.phone}`
+                  : `📲 Send Real SMS to ${issuedTicket._smsPhone || d.phone}`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <TouchableOpacity style={[styles.submitBtn, { marginTop: 14 }]} onPress={resetForm}>
           <Text style={styles.submitBtnText}>+ Issue Another Citation Ticket</Text>
         </TouchableOpacity>
       </ScrollView>

@@ -26,6 +26,8 @@ Route::middleware('web')->group(function () {
         Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
         Route::get('/tickets', [TicketController::class, 'index']);
         Route::post('/tickets', [TicketController::class, 'store'])->middleware('throttle:30,1');
+        Route::get('/sms-relay/pending', [OperationsController::class, 'pendingSimRelay']);
+        Route::post('/sms-relay/{notification}/confirm', [OperationsController::class, 'confirmSimRelay'])->whereNumber('notification');
     });
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login');
     Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
@@ -70,5 +72,7 @@ Route::prefix('mobile')->group(function () {
         Route::post('/quick-roadside-driver', [LicenseScannerController::class, 'quickCreate'])->middleware('throttle:30,1');
         Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
         Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
+        Route::get('/sms-relay/pending', [OperationsController::class, 'pendingSimRelay']);
+        Route::post('/sms-relay/{notification}/confirm', [OperationsController::class, 'confirmSimRelay'])->whereNumber('notification');
     });
 });

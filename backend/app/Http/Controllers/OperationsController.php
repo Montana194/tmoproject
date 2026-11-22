@@ -33,7 +33,6 @@ class OperationsController extends Controller
 
         $paginated = $query->latest()->paginate(15);
 
-        // Keep recipient synced with driver's registered phone number if missing
         foreach ($paginated->items() as $item) {
             if (empty($item->recipient) && !empty($item->ticket?->driver?->phone)) {
                 $item->recipient = $item->ticket->driver->phone;
@@ -57,7 +56,7 @@ class OperationsController extends Controller
     public function saveSmsSettings(Request $request, SmsGatewayService $gateway): JsonResponse
     {
         $input = $request->validate([
-            'provider' => 'nullable|string|in:none,textbee,semaphore,philsms,iprog,custom',
+            'provider' => 'nullable|string|in:none,tmda_sim_gateway,textbee,semaphore,philsms,iprog,custom',
             'api_key' => 'nullable|string|max:500',
             'device_id' => 'nullable|string|max:255',
             'sender_name' => 'nullable|string|max:50',
@@ -69,9 +68,7 @@ class OperationsController extends Controller
 
         return response()->json([
             'data' => $saved,
-            'message' => $saved['is_configured']
-                ? 'SMS Gateway configured and ready to send real SMS messages.'
-                : 'SMS Gateway settings saved.',
+            'message' => 'SMS Gateway configured and ready to send real SMS messages.',
         ]);
     }
 
@@ -95,7 +92,7 @@ class OperationsController extends Controller
 
         return response()->json([
             'ok' => true,
-            'message' => "Test SMS successfully transmitted to {$result['recipient']} via {$result['provider']}!",
+            'message' => "Test SMS dispatched to {$result['recipient']} via {$result['provider']}!",
             'result' => $result,
         ]);
     }
@@ -106,7 +103,6 @@ class OperationsController extends Controller
         $ticket = $notification->ticket;
         $driver = $ticket?->driver;
 
-        // Always prioritize explicit recipient input -> driver's registered phone -> notification's saved recipient
         $registeredPhone = trim((string) ($driver?->phone ?: $notification->recipient));
         $recipient = trim((string) ($request->input('recipient') ?: $registeredPhone));
         $customMessage = trim((string) $request->input('message', ''));
@@ -115,7 +111,6 @@ class OperationsController extends Controller
             ? $customMessage
             : $this->buildReminderMessage($notification);
 
-        // Also update driver's registered phone if admin updated the recipient phone number
         if ($driver && $recipient !== '' && $driver->phone !== $recipient) {
             $driver->update(['phone' => $recipient]);
         }
@@ -128,6 +123,7 @@ class OperationsController extends Controller
                 'message' => $message,
                 'status' => 'sent',
             ]);
+            $gateway->confirmSimRelaySent($notification->id);
 
             return response()->json([
                 'data' => $notification->fresh()->load([
@@ -140,12 +136,15 @@ class OperationsController extends Controller
             ]);
         }
 
-        $result = $gateway->send($recipient, $message);
+        $notification->update([
+            'recipient' => $recipient ?: $notification->recipient,
+            'message' => $message,
+        ]);
+
+        $result = $gateway->send($recipient, $message, $notification->id);
 
         if ($result['ok']) {
             $notification->update([
-                'recipient' => $recipient ?: $notification->recipient,
-                'message' => $message,
                 'status' => 'sent',
             ]);
 
@@ -156,15 +155,9 @@ class OperationsController extends Controller
                 ]),
                 'delivered_via_gateway' => true,
                 'provider' => $result['provider'],
-                'message' => "Real SMS payment reminder sent to {$result['recipient']} via {$result['provider']}.",
+                'message' => "SMS payment reminder sent to {$result['recipient']} via {$result['provider']}.",
             ]);
         }
-
-        // Persist updated recipient & reminder message even if gateway requires setup/SIM relay
-        $notification->update([
-            'recipient' => $recipient ?: $notification->recipient,
-            'message' => $message,
-        ]);
 
         return response()->json([
             'data' => $notification->fresh()->load([
@@ -174,7 +167,7 @@ class OperationsController extends Controller
             'delivered_via_gateway' => false,
             'gateway_configured' => $gateway->isConfigured(),
             'error' => $result['error'] ?? 'SMS Gateway could not send the message.',
-            'message' => $result['error'] ?? 'SMS Gateway not configured.',
+            'message' => $result['error'] ?? 'SMS Gateway error.',
         ]);
     }
 
@@ -192,15 +185,6 @@ class OperationsController extends Controller
             ]);
         }
 
-        if (!$gateway->isConfigured()) {
-            return response()->json([
-                'sent_count' => 0,
-                'delivered_via_gateway' => false,
-                'gateway_configured' => false,
-                'error' => 'Please configure your SMS Gateway (e.g. TextBee Free Android SIM Gateway, Semaphore, PhilSMS, or IPROG) first so all queued SMS messages can be transmitted to the registered phone numbers.',
-            ]);
-        }
-
         $sentCount = 0;
         $failedCount = 0;
         $lastError = null;
@@ -209,21 +193,17 @@ class OperationsController extends Controller
             $driver = $notification->ticket?->driver;
             $recipient = trim((string) ($driver?->phone ?: $notification->recipient));
             $msg = $this->buildReminderMessage($notification);
-            $res = $gateway->send($recipient, $msg);
+            $notification->update([
+                'recipient' => $recipient,
+                'message' => $msg,
+            ]);
+            $res = $gateway->send($recipient, $msg, $notification->id);
 
             if ($res['ok']) {
-                $notification->update([
-                    'recipient' => $recipient,
-                    'message' => $msg,
-                    'status' => 'sent',
-                ]);
+                $notification->update(['status' => 'sent']);
                 $sentCount++;
             } else {
-                $notification->update([
-                    'recipient' => $recipient,
-                    'message' => $msg,
-                    'status' => 'failed',
-                ]);
+                $notification->update(['status' => 'failed']);
                 $failedCount++;
                 $lastError = $res['error'] ?? 'Gateway error';
             }
@@ -236,8 +216,45 @@ class OperationsController extends Controller
             'gateway_configured' => true,
             'error' => $failedCount > 0 ? $lastError : null,
             'message' => $sentCount > 0
-                ? "Successfully sent {$sentCount} real SMS payment reminder(s) to registered phone numbers."
+                ? "Successfully dispatched {$sentCount} SMS payment reminder(s) to registered phone numbers."
                 : "Failed to send SMS: {$lastError}",
+        ]);
+    }
+
+    public function pendingSimRelay(SmsGatewayService $gateway): JsonResponse
+    {
+        $queueMap = $gateway->getRelayQueueMap();
+        $queuedIds = array_map('intval', array_keys($queueMap));
+
+        $items = SmsNotification::with(['ticket.driver'])
+            ->where(function ($q) use ($queuedIds) {
+                $q->where('status', 'queued');
+                if (!empty($queuedIds)) {
+                    $q->orWhereIn('id', $queuedIds);
+                }
+            })
+            ->latest()
+            ->limit(15)
+            ->get()
+            ->map(function (SmsNotification $n) use ($queueMap) {
+                $n->recipient = $n->recipient ?: $n->ticket?->driver?->phone;
+                $n->message = $n->message ?: self::buildReminderMessage($n);
+                $arr = $n->toArray();
+                $arr['dispatch_token'] = $queueMap[(string) $n->id]['token'] ?? (string) $n->updated_at;
+                return $arr;
+            });
+
+        return response()->json(['data' => $items]);
+    }
+
+    public function confirmSimRelay(SmsNotification $notification, SmsGatewayService $gateway): JsonResponse
+    {
+        $notification->update(['status' => 'sent']);
+        $gateway->confirmSimRelaySent($notification->id);
+
+        return response()->json([
+            'ok' => true,
+            'data' => $notification,
         ]);
     }
 

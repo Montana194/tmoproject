@@ -24,6 +24,13 @@
     "web": "node --max-old-space-size=4096 ./node_modules/expo/bin/cli start --web"
   },
   "private": true,
+  "expo": {
+    "autolinking": {
+      "searchPaths": [
+        "./modules"
+      ]
+    }
+  },
   "devDependencies": {
     "@babel/core": "^7.25.2"
   }

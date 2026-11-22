@@ -144,7 +144,8 @@ export default function Settings() {
               SMS Gateway Provider
             </label>
             <select value={provider} onChange={e => setProvider(e.target.value)} style={{ width: '100%' }}>
-              <option value="textbee">TextBee.dev — 100% Free Android Phone SIM Gateway (Recommended)</option>
+              <option value="tmda_sim_gateway">TrafficGuard Built-in Android SIM Gateway (Auto-Configured via TMDA App)</option>
+              <option value="textbee">TextBee.dev — Free External Android Phone SIM Gateway</option>
               <option value="semaphore">Semaphore PH (api.semaphore.co)</option>
               <option value="philsms">PhilSMS (app.philsms.com)</option>
               <option value="iprog">IPROG SMS PH (sms.iprogtech.com)</option>

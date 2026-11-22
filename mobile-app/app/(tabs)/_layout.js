@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { Tabs, router } from 'expo-router';
 import { Text, TouchableOpacity, Alert, Platform } from 'react-native';
 import { useAuth } from '../../src/context/AuthContext';
+import { ensureSmsPermission, pollAndRelayPendingSms } from '../../src/utils/smsRelay';
 
 function Icon({ symbol }) {
   return <Text style={{ fontSize: 20 }}>{symbol}</Text>;
@@ -8,6 +10,17 @@ function Icon({ symbol }) {
 
 export default function TabLayout() {
   const { signOut } = useAuth();
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    ensureSmsPermission().then(() => {
+      pollAndRelayPendingSms();
+    });
+    const timer = setInterval(() => {
+      pollAndRelayPendingSms();
+    }, 4000);
+    return () => clearInterval(timer);
+  }, []);
 
   const handleHeaderSignOut = () => {
     const doLogout = async () => {
@@ -91,7 +104,7 @@ export default function TabLayout() {
         options={{
           title: 'AI License Scanner',
           tabBarLabel: 'AI Scan',
-          tabBarIcon: ({ color }) => <Icon symbol="??" />,
+          tabBarIcon: ({ color }) => <Icon symbol="📷" />,
         }}
       />
       <Tabs.Screen
