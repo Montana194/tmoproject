@@ -36,6 +36,8 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::get('/tickets', [TicketController::class, 'index']);
     Route::patch('/tickets/{ticket}/status', [TicketController::class, 'updateStatus'])->whereNumber('ticket');
     Route::get('/notifications', [OperationsController::class, 'notifications']);
+    Route::post('/notifications/send-all', [OperationsController::class, 'sendAllQueued']);
+    Route::post('/notifications/{notification}/send', [OperationsController::class, 'sendNotification'])->whereNumber('notification');
     Route::get('/reports', [OperationsController::class, 'reports']);
     Route::get('/officers', [OfficerController::class, 'index']);
     Route::post('/officers', [OfficerController::class, 'store']);
