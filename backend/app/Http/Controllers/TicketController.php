@@ -64,6 +64,13 @@ class TicketController extends Controller
             'request_id' => 'required|uuid',
         ]);
 
+        if (strlen($input['violation']) > 250) {
+            try {
+                DB::statement('ALTER TABLE tickets MODIFY violation VARCHAR(1000) NOT NULL');
+            } catch (\Throwable) {
+            }
+        }
+
         $ticket = DB::transaction(function () use ($request, $input) {
             $driver = Driver::whereKey($input['driver_id'])->lockForUpdate()->firstOrFail();
             $existing = Ticket::where('request_id', $input['request_id'])->first();
