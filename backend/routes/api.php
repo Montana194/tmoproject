@@ -34,6 +34,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::get('/user', fn (Request $request) => response()->json(['data' => $request->user()]));
     Route::get('/dashboard', DashboardController::class);
     Route::get('/tickets', [TicketController::class, 'index']);
+    Route::patch('/tickets/{ticket}/status', [TicketController::class, 'updateStatus'])->whereNumber('ticket');
     Route::get('/notifications', [OperationsController::class, 'notifications']);
     Route::get('/reports', [OperationsController::class, 'reports']);
     Route::get('/officers', [OfficerController::class, 'index']);

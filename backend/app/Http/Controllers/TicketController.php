@@ -51,4 +51,18 @@ class TicketController extends Controller
         });
         return response()->json(['data' => $ticket->load(['driver', 'officer:id,name', 'notification'])], $ticket->wasRecentlyCreated ? 201 : 200);
     }
+
+    public function updateStatus(Request $request, Ticket $ticket): JsonResponse
+    {
+        $input = $request->validate([
+            'status' => ['required', 'string', 'in:unpaid,paid'],
+        ]);
+
+        $ticket->update(['status' => $input['status']]);
+
+        return response()->json([
+            'data' => $ticket->fresh()->load(['driver', 'officer:id,name', 'notification']),
+            'message' => 'Ticket payment status updated to ' . strtoupper($input['status']) . '.',
+        ]);
+    }
 }
