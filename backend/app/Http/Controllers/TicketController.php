@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Driver;
 use App\Models\Ticket;
 use App\Models\SmsNotification;
+use App\Services\SmsGatewayService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -89,14 +91,35 @@ class TicketController extends Controller
                 'status' => 'unpaid',
                 'issued_at' => now(),
             ]);
-            SmsNotification::create([
+            $dueDate = now()->addWeekdays(5)->format('M d, Y');
+            $driverName = trim("{$driver->first_name} {$driver->last_name}") ?: 'Motorist';
+            $fineFormatted = 'PHP ' . number_format((float) $ticket->fine_amount, 2);
+            $smsMessage = "BONGABONG TMO REMINDER: Hi {$driverName}, your Traffic Citation Ticket {$ticket->ticket_number} for [{$ticket->violation}] has an amount due of {$fineFormatted}. Please pay at the Bongabong Municipal Treasurer's / TMO Office on or before {$dueDate} (within 5 working days) to avoid additional penalties.";
+
+            $smsRecord = SmsNotification::create([
                 'ticket_id' => $ticket->id,
                 'recipient' => $driver->phone,
-                'message' => "Bongabong TMO: Traffic Citation Ticket {$ticket->ticket_number} issued for {$ticket->violation} (Total Fine: PHP " . number_format((float) $ticket->fine_amount, 2) . "). Please settle at the Municipal Treasurer's Office within 5 working days.",
+                'message' => $smsMessage,
                 'status' => 'queued',
             ]);
             return $ticket;
         });
+
+        try {
+            $gateway = app(SmsGatewayService::class);
+            $settings = $gateway->getSettings();
+            if ($gateway->isConfigured($settings) && !empty($settings['auto_send_on_ticket'])) {
+                $ticket->load(['driver', 'notification']);
+                if ($ticket->notification && !empty($ticket->driver?->phone)) {
+                    $res = $gateway->send($ticket->driver->phone, $ticket->notification->message);
+                    if ($res['ok']) {
+                        $ticket->notification->update(['status' => 'sent']);
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            // Keep queued if auto-send encounters a transient error
+        }
 
         return response()->json(
             ['data' => $ticket->load(['driver', 'officer:id,name', 'notification'])],

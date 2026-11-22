@@ -38,6 +38,9 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::get('/notifications', [OperationsController::class, 'notifications']);
     Route::post('/notifications/send-all', [OperationsController::class, 'sendAllQueued']);
     Route::post('/notifications/{notification}/send', [OperationsController::class, 'sendNotification'])->whereNumber('notification');
+    Route::get('/sms-settings', [OperationsController::class, 'getSmsSettings']);
+    Route::post('/sms-settings', [OperationsController::class, 'saveSmsSettings']);
+    Route::post('/sms-settings/test', [OperationsController::class, 'testSmsSettings']);
     Route::get('/reports', [OperationsController::class, 'reports']);
     Route::get('/officers', [OfficerController::class, 'index']);
     Route::post('/officers', [OfficerController::class, 'store']);
