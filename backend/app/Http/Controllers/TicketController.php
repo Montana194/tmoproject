@@ -15,16 +15,34 @@ class TicketController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $input = $request->validate(['search' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1', 'status' => 'nullable|in:unpaid,paid,void', 'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d|after_or_equal:from']);
+        $input = $request->validate([
+            'search' => 'nullable|string|max:100',
+            'page' => 'nullable|integer|min:1',
+            'status' => 'nullable|in:unpaid,paid,void',
+            'from' => 'nullable|date_format:Y-m-d',
+            'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
+        ]);
         $query = Ticket::with(['driver', 'officer:id,name', 'notification']);
-        if ($request->user()->role === 'officer') { $query->where('officer_id', $request->user()->id); }
-        if (!empty($input['status'])) { $query->where('status', $input['status']); }
-        if (!empty($input['from'])) { $query->whereDate('issued_at', '>=', $input['from']); }
-        if (!empty($input['to'])) { $query->whereDate('issued_at', '<=', $input['to']); }
+        if ($request->user()->role === 'officer') {
+            $query->where('officer_id', $request->user()->id);
+        }
+        if (!empty($input['status'])) {
+            $query->where('status', $input['status']);
+        }
+        if (!empty($input['from'])) {
+            $query->whereDate('issued_at', '>=', $input['from']);
+        }
+        if (!empty($input['to'])) {
+            $query->whereDate('issued_at', '<=', $input['to']);
+        }
         if ($search = trim($input['search'] ?? '')) {
             $query->where(function ($query) use ($search) {
-                $query->where('ticket_number', 'like', "%{$search}%")->orWhere('violation', 'like', "%{$search}%")
-                    ->orWhereHas('driver', fn ($driver) => $driver->where('first_name', 'like', "%{$search}%")->orWhere('last_name', 'like', "%{$search}%")->orWhere('license_number', 'like', "%{$search}%"));
+                $query->where('ticket_number', 'like', "%{$search}%")
+                    ->orWhere('violation', 'like', "%{$search}%")
+                    ->orWhereHas('driver', fn ($driver) => $driver
+                        ->where('first_name', 'like', "%{$search}%")
+                        ->orWhere('last_name', 'like', "%{$search}%")
+                        ->orWhere('license_number', 'like', "%{$search}%"));
             });
         }
         return response()->json($query->orderByDesc('issued_at')->orderByDesc('id')->paginate(15));
@@ -32,24 +50,51 @@ class TicketController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        if (is_array($request->input('violations')) && !$request->filled('violation')) {
+            $cleanList = array_values(array_filter(array_map('trim', $request->input('violations'))));
+            $request->merge(['violation' => implode(' + ', $cleanList)]);
+        }
+
         $input = $request->validate([
             'driver_id' => ['required', 'integer', Rule::exists('drivers', 'id')->whereNull('deleted_at')],
-            'violation' => 'required|string|max:255', 'location' => 'required|string|max:255',
+            'violation' => 'required|string|max:1000',
+            'location' => 'required|string|max:255',
             'fine_amount' => 'required|numeric|min:0|max:99999999.99',
-            'remarks' => 'nullable|string|max:2000', 'request_id' => 'required|uuid',
+            'remarks' => 'nullable|string|max:4000',
+            'request_id' => 'required|uuid',
         ]);
+
         $ticket = DB::transaction(function () use ($request, $input) {
             $driver = Driver::whereKey($input['driver_id'])->lockForUpdate()->firstOrFail();
             $existing = Ticket::where('request_id', $input['request_id'])->first();
             if ($existing) {
-                abort_unless($existing->officer_id === $request->user()->id && $existing->driver_id === $driver->id, 409, 'This request was already used.');
+                abort_unless(
+                    $existing->officer_id === $request->user()->id && $existing->driver_id === $driver->id,
+                    409,
+                    'This request was already used.'
+                );
                 return $existing;
             }
-            $ticket = Ticket::create([...$input, 'ticket_number' => 'TG-'.now()->format('Y').'-'.strtoupper((string) Str::ulid()), 'officer_id' => $request->user()->id, 'status' => 'unpaid', 'issued_at' => now()]);
-            SmsNotification::create(['ticket_id' => $ticket->id, 'recipient' => $driver->phone, 'message' => "TrafficGuard: Ticket {$ticket->ticket_number} was recorded for {$ticket->violation}. Please contact Bongabong TMO for details.", 'status' => 'queued']);
+            $ticket = Ticket::create([
+                ...$input,
+                'ticket_number' => 'TCT-' . now()->format('Y') . '-' . strtoupper(substr((string) Str::ulid(), -7)),
+                'officer_id' => $request->user()->id,
+                'status' => 'unpaid',
+                'issued_at' => now(),
+            ]);
+            SmsNotification::create([
+                'ticket_id' => $ticket->id,
+                'recipient' => $driver->phone,
+                'message' => "Bongabong TMO: Traffic Citation Ticket {$ticket->ticket_number} issued for {$ticket->violation} (Total Fine: PHP " . number_format((float) $ticket->fine_amount, 2) . "). Please settle at the Municipal Treasurer's Office within 5 working days.",
+                'status' => 'queued',
+            ]);
             return $ticket;
         });
-        return response()->json(['data' => $ticket->load(['driver', 'officer:id,name', 'notification'])], $ticket->wasRecentlyCreated ? 201 : 200);
+
+        return response()->json(
+            ['data' => $ticket->load(['driver', 'officer:id,name', 'notification'])],
+            $ticket->wasRecentlyCreated ? 201 : 200
+        );
     }
 
     public function updateStatus(Request $request, Ticket $ticket): JsonResponse

@@ -12,6 +12,14 @@ import RequestState from '../components/ui/RequestState';
 import Pagination from '../components/Pagination';
 import { downloadFile } from '../api/download';
 
+function splitViolations(violationStr) {
+  if (!violationStr) return [];
+  return String(violationStr)
+    .split(/\s*\+\s*/)
+    .map(s => s.trim())
+    .filter(Boolean);
+}
+
 export default function Tickets({ history = false }) {
   const [params, setParams] = useSearchParams();
   const search = params.get('search') || '';
@@ -67,7 +75,26 @@ export default function Tickets({ history = false }) {
         </Link>
       ),
     },
-    { key: 'violation', label: 'Violation' },
+    {
+      key: 'violation',
+      label: 'Violations',
+      render: t => {
+        const list = splitViolations(t.violation);
+        if (list.length <= 1) return t.violation;
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            {list.map((v, idx) => (
+              <span key={idx} style={{ fontSize: '12.5px' }}>• {v}</span>
+            ))}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'fine_amount',
+      label: 'Total Fine',
+      render: t => <strong>₱{Number(t.fine_amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}</strong>,
+    },
     {
       key: 'status',
       label: 'Status',
@@ -116,11 +143,17 @@ export default function Tickets({ history = false }) {
     },
   ];
 
+  const ticketViolations = ticket ? splitViolations(ticket.violation) : [];
+
   return (
     <>
       <PageHeading
         title={history ? 'Offense history' : 'Ticket management'}
-        subtitle={history ? 'Review recorded violations and linked driver histories.' : 'Review mobile-issued tickets and update payment status.'}
+        subtitle={
+          history
+            ? 'Review recorded violations and linked driver histories.'
+            : 'Review mobile-issued Bongabong TMO Traffic Citation Tickets (Annex B & C) and update payment status.'
+        }
       />
 
       {data && (
@@ -173,12 +206,84 @@ export default function Tickets({ history = false }) {
           )}
         </Card>
 
-        <Card title="Ticket details" className="ticket-details">
+        <Card title="Official Traffic Citation Ticket (Annex C)" className="ticket-details">
           {ticket ? (
             <div className="details">
-              <h2 className="ticket-number">{ticket.ticket_number}</h2>
-              <p className="muted">{new Date(ticket.issued_at).toLocaleString('en-PH')}</p>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '10px 0 14px 0', flexWrap: 'wrap' }}>
+              <div
+                style={{
+                  border: '2px solid #111827',
+                  borderRadius: '8px',
+                  overflow: 'hidden',
+                  marginBottom: '14px',
+                  background: '#ffffff',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    padding: '10px 12px',
+                    borderBottom: '2px solid #111827',
+                    background: '#f8fafc',
+                  }}
+                >
+                  <img src="/assets/tmo-seal.png" width="44" height="34" alt="TMO seal" />
+                  <div style={{ textAlign: 'center', flex: 1 }}>
+                    <div style={{ fontWeight: 800, fontSize: '12px', color: '#111827' }}>MUNICIPALITY OF BONGABONG</div>
+                    <div style={{ fontSize: '11px', color: '#374151', fontWeight: 600 }}>Traffic Management Office</div>
+                    <div style={{ fontWeight: 900, fontSize: '13px', color: '#111827', marginTop: '2px' }}>TRAFFIC CITATION TICKET</div>
+                  </div>
+                </div>
+
+                <div style={{ padding: '10px 12px', borderBottom: '1px solid #111827', fontSize: '12.5px' }}>
+                  <div><strong>TCT No:</strong> {ticket.ticket_number}</div>
+                  <div><strong>Date/Time:</strong> {new Date(ticket.issued_at).toLocaleString('en-PH')}</div>
+                  <div><strong>Name:</strong> {ticket.driver?.first_name} {ticket.driver?.last_name}</div>
+                  <div><strong>License No:</strong> {ticket.driver?.license_number || '—'}</div>
+                  <div><strong>Location:</strong> {ticket.location}</div>
+                </div>
+
+                <div style={{ background: '#111827', color: '#ffffff', fontWeight: 800, fontSize: '11px', textAlign: 'center', padding: '4px' }}>
+                  VIOLATIONS ({ticketViolations.length})
+                </div>
+
+                <div style={{ padding: '10px 12px', borderBottom: '1px solid #111827' }}>
+                  {ticketViolations.map((v, i) => (
+                    <div key={i} style={{ fontSize: '12.5px', fontWeight: 700, padding: '3px 0', color: '#111827' }}>
+                      ☑ {v}
+                    </div>
+                  ))}
+                  {ticket.remarks && (
+                    <div style={{ fontSize: '11.5px', color: '#4b5563', marginTop: '8px', lineHeight: 1.45 }}>
+                      <strong>Details:</strong> {ticket.remarks}
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '10px 12px',
+                    background: '#eff6ff',
+                    borderBottom: '1px solid #111827',
+                  }}
+                >
+                  <strong style={{ fontSize: '12.5px', color: '#1e3a8a' }}>TOTAL FINE:</strong>
+                  <strong style={{ fontSize: '16px', color: '#1b4fd8' }}>
+                    ₱{Number(ticket.fine_amount).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                  </strong>
+                </div>
+
+                <div style={{ padding: '10px 12px', fontSize: '11.5px', color: '#374151' }}>
+                  <div><strong>Apprehending Enforcer:</strong> {ticket.officer?.name || 'TMO Officer'}</div>
+                  <div><strong>SMS Notice:</strong> {ticket.notification?.status || 'No notice'}</div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
                 <Badge tone={ticket.status === 'paid' ? 'green' : 'amber'}>
                   {ticket.status === 'paid' ? 'Paid' : 'Unpaid'}
                 </Badge>
@@ -199,19 +304,7 @@ export default function Tickets({ history = false }) {
                   ✓ Paid
                 </Button>
               </div>
-              <dl>
-                {[
-                  ['Driver', `${ticket.driver?.first_name} ${ticket.driver?.last_name}`],
-                  ['Offense', ticket.violation],
-                  ['Location', ticket.location],
-                  ['Issued by', ticket.officer?.name],
-                  ['Fine', `₱${Number(ticket.fine_amount).toFixed(2)}`],
-                  ['Remarks', ticket.remarks || 'None'],
-                  ['Notification', ticket.notification?.status || 'No notice'],
-                ].map(([label, value]) => (
-                  <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-                ))}
-              </dl>
+
               <Button
                 variant="secondary"
                 className="full"
@@ -219,24 +312,29 @@ export default function Tickets({ history = false }) {
                   downloadFile(
                     `${ticket.ticket_number}.txt`,
                     [
-                      `TrafficGuard — ${ticket.ticket_number}`,
+                      `MUNICIPALITY OF BONGABONG — TRAFFIC MANAGEMENT OFFICE`,
+                      `OFFICIAL TRAFFIC CITATION TICKET (ANNEX C)`,
+                      `=====================================================`,
+                      `TCT No: ${ticket.ticket_number}`,
+                      `Date/Time: ${ticket.issued_at}`,
                       `Driver: ${ticket.driver?.first_name} ${ticket.driver?.last_name}`,
-                      `Violation: ${ticket.violation}`,
+                      `License No: ${ticket.driver?.license_number || 'N/A'}`,
                       `Location: ${ticket.location}`,
-                      `Fine: PHP ${ticket.fine_amount}`,
-                      `Officer: ${ticket.officer?.name}`,
-                      `Issued: ${ticket.issued_at}`,
-                      `Status: ${ticket.status}`,
-                      `Remarks: ${ticket.remarks || ''}`,
+                      `Violations:`,
+                      ...ticketViolations.map(v => `  [x] ${v}`),
+                      `Total Fine: PHP ${Number(ticket.fine_amount).toFixed(2)}`,
+                      `Payment Status: ${ticket.status.toUpperCase()}`,
+                      `Apprehending Enforcer: ${ticket.officer?.name}`,
+                      `Details/Remarks: ${ticket.remarks || 'None'}`,
                     ].join('\n')
                   )
                 }
               >
-                Download ticket details
+                Download Official Citation Ticket
               </Button>
             </div>
           ) : (
-            <p className="empty">Select a ticket to view its details.</p>
+            <p className="empty">Select a ticket to view its official Annex C citation details.</p>
           )}
         </Card>
       </div>
