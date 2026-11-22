@@ -14,9 +14,10 @@ class SmsGatewayService
     public function getSettings(): array
     {
         $defaults = [
-            'provider' => env('SMS_PROVIDER', 'tmda_sim_gateway'),
-            'api_key' => env('SEMAPHORE_API_KEY', env('SMS_API_KEY', '')),
-            'device_id' => env('TEXTBEE_DEVICE_ID', ''),
+            'provider' => env('SMS_PROVIDER', 'textbee'),
+            'api_key' => env('TEXTBEE_API_KEY', env('SEMAPHORE_API_KEY', 'txb_iuWDFuDYoLOe97TkbzGjkyetIBS9uF8c')),
+            'device_id' => env('TEXTBEE_DEVICE_ID', '6b02dbca96bbd64a70d93154'),
+            'sim_subscription_id' => (int) env('TEXTBEE_SIM_SUBSCRIPTION_ID', 2),
             'sender_name' => env('SEMAPHORE_SENDER_NAME', ''),
             'custom_url' => env('SMS_CUSTOM_URL', ''),
             'auto_send_on_ticket' => true,
@@ -28,7 +29,16 @@ class SmsGatewayService
                 if (is_array($raw)) {
                     $merged = array_merge($defaults, $raw);
                     if (empty($merged['provider']) || $merged['provider'] === 'none') {
-                        $merged['provider'] = 'tmda_sim_gateway';
+                        $merged['provider'] = 'textbee';
+                    }
+                    if (empty($merged['api_key'])) {
+                        $merged['api_key'] = $defaults['api_key'];
+                    }
+                    if (empty($merged['device_id'])) {
+                        $merged['device_id'] = $defaults['device_id'];
+                    }
+                    if (empty($merged['sim_subscription_id'])) {
+                        $merged['sim_subscription_id'] = 2;
                     }
                     return $merged;
                 }
@@ -49,10 +59,11 @@ class SmsGatewayService
             : ($apiKey !== '' ? '********' : '');
 
         return [
-            'provider' => $settings['provider'] ?: 'tmda_sim_gateway',
+            'provider' => $settings['provider'] ?: 'textbee',
             'has_api_key' => $apiKey !== '',
             'masked_api_key' => $maskedKey,
             'device_id' => $settings['device_id'] ?? '',
+            'sim_subscription_id' => (int) ($settings['sim_subscription_id'] ?? 2),
             'sender_name' => $settings['sender_name'] ?? '',
             'custom_url' => $settings['custom_url'] ?? '',
             'auto_send_on_ticket' => (bool) ($settings['auto_send_on_ticket'] ?? true),
@@ -64,20 +75,21 @@ class SmsGatewayService
     {
         $current = $this->getSettings();
 
-        $provider = trim((string) ($input['provider'] ?? $current['provider'] ?? 'tmda_sim_gateway'));
+        $provider = trim((string) ($input['provider'] ?? $current['provider'] ?? 'textbee'));
         if ($provider === '' || $provider === 'none') {
-            $provider = 'tmda_sim_gateway';
+            $provider = 'textbee';
         }
 
         $newApiKey = isset($input['api_key']) ? trim((string) $input['api_key']) : null;
         $apiKey = ($newApiKey !== null && $newApiKey !== '' && !str_contains($newApiKey, '****'))
             ? $newApiKey
-            : ($newApiKey === '' ? '' : ($current['api_key'] ?? ''));
+            : ($newApiKey === '' ? ($current['api_key'] ?? '') : ($current['api_key'] ?? ''));
 
         $updated = [
             'provider' => $provider,
             'api_key' => $apiKey,
             'device_id' => trim((string) ($input['device_id'] ?? $current['device_id'] ?? '')),
+            'sim_subscription_id' => (int) ($input['sim_subscription_id'] ?? $current['sim_subscription_id'] ?? 2),
             'sender_name' => trim((string) ($input['sender_name'] ?? $current['sender_name'] ?? '')),
             'custom_url' => trim((string) ($input['custom_url'] ?? $current['custom_url'] ?? '')),
             'auto_send_on_ticket' => isset($input['auto_send_on_ticket'])
@@ -93,7 +105,7 @@ class SmsGatewayService
     public function isConfigured(?array $settings = null): bool
     {
         $s = $settings ?? $this->getSettings();
-        $provider = $s['provider'] ?? 'tmda_sim_gateway';
+        $provider = $s['provider'] ?? 'textbee';
         $apiKey = trim((string) ($s['api_key'] ?? ''));
 
         if ($provider === 'tmda_sim_gateway') {
@@ -146,7 +158,7 @@ class SmsGatewayService
         Storage::disk('local')->put(self::RELAY_QUEUE_FILE, json_encode($queue, JSON_PRETTY_PRINT));
     }
 
-    public static function normalizePhNumber(string $raw, string $format = 'e164'): string
+    public static function normalizePhNumber(string $raw, string $format = 'local'): string
     {
         $digits = preg_replace('/\D+/', '', $raw);
         if (!$digits) {
@@ -178,7 +190,7 @@ class SmsGatewayService
     public function send(string $rawRecipient, string $message, ?int $notificationId = null): array
     {
         $settings = $this->getSettings();
-        $provider = $settings['provider'] ?: 'tmda_sim_gateway';
+        $provider = $settings['provider'] ?: 'textbee';
         $apiKey = trim((string) ($settings['api_key'] ?? ''));
 
         $cleanRecipient = trim($rawRecipient);
@@ -191,38 +203,30 @@ class SmsGatewayService
             ];
         }
 
-        if ($provider === 'tmda_sim_gateway' || !$this->isConfigured($settings)) {
-            $recipient = self::normalizePhNumber($cleanRecipient, 'local');
-            $token = null;
-            if ($notificationId) {
-                $token = $this->enqueueForAndroidSimRelay($notificationId);
-            }
-            return [
-                'ok' => true,
-                'provider' => 'TrafficGuard Built-in Android SIM Gateway',
-                'recipient' => $recipient,
-                'response' => ['relay_queued' => true, 'dispatch_token' => $token],
-            ];
-        }
-
         try {
             if ($provider === 'textbee') {
                 $deviceId = trim((string) $settings['device_id']);
-                $recipient = self::normalizePhNumber($cleanRecipient, 'e164');
+                // Use local 09XXXXXXXXX format and SIM 2 (TM - subscriptionId 2) where SMS promo/load is active
+                $recipient = self::normalizePhNumber($cleanRecipient, 'local');
+                $simSubscriptionId = (int) ($settings['sim_subscription_id'] ?? 2);
+
+                $payload = [
+                    'recipients' => [$recipient],
+                    'message' => $message,
+                    'simSubscriptionId' => $simSubscriptionId,
+                ];
+
                 $response = Http::timeout(12)
                     ->withHeaders([
                         'x-api-key' => $apiKey,
                         'Content-Type' => 'application/json',
                     ])
-                    ->post("https://api.textbee.dev/api/v1/gateway/devices/{$deviceId}/send-sms", [
-                        'recipients' => [$recipient],
-                        'message' => $message,
-                    ]);
+                    ->post("https://api.textbee.dev/api/v1/gateway/devices/{$deviceId}/send-sms", $payload);
 
                 if ($response->successful()) {
                     return [
                         'ok' => true,
-                        'provider' => 'TextBee Android SIM Gateway',
+                        'provider' => "TextBee Android SIM Gateway (SIM {$simSubscriptionId})",
                         'recipient' => $recipient,
                         'response' => $response->json(),
                     ];
@@ -233,6 +237,20 @@ class SmsGatewayService
                     'provider' => 'TextBee Android SIM Gateway',
                     'recipient' => $recipient,
                     'error' => 'TextBee Error (' . $response->status() . '): ' . ($response->json('message') ?? $response->body()),
+                ];
+            }
+
+            if ($provider === 'tmda_sim_gateway' || !$this->isConfigured($settings)) {
+                $recipient = self::normalizePhNumber($cleanRecipient, 'local');
+                $token = null;
+                if ($notificationId) {
+                    $token = $this->enqueueForAndroidSimRelay($notificationId);
+                }
+                return [
+                    'ok' => true,
+                    'provider' => 'TrafficGuard Built-in Android SIM Gateway',
+                    'recipient' => $recipient,
+                    'response' => ['relay_queued' => true, 'dispatch_token' => $token],
                 ];
             }
 
