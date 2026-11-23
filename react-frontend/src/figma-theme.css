@@ -1419,3 +1419,17 @@ input[aria-invalid=true], textarea[aria-invalid=true] {
     margin: 6px 0 20px;
   }
 }
+
+/* Ensure multi-line table cells wrap vertically and never overlap adjacent columns */
+table {
+  white-space: normal !important;
+}
+th {
+  white-space: nowrap;
+}
+td {
+  white-space: normal !important;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}

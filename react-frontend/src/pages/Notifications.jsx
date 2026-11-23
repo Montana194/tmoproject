@@ -340,22 +340,43 @@ export default function Notifications() {
                 {
                   key: 'fine',
                   label: 'Violation & Amount to Pay',
-                  render: n => (
-                    <div>
-                      <strong style={{ color: '#1b4fd8' }}>
-                        ₱{Number(n.ticket?.fine_amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
-                      </strong>
-                      <div className="muted" style={{ fontSize: '12px', maxWidth: '240px' }}>
-                        {n.ticket?.violation || 'Traffic violation'}
+                  render: n => {
+                    const violations = String(n.ticket?.violation || 'Traffic violation')
+                      .split(/\s*\+\s*/)
+                      .map(v => v.trim())
+                      .filter(Boolean);
+                    return (
+                      <div style={{ minWidth: '210px', maxWidth: '300px', whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                        <strong style={{ color: '#1b4fd8', display: 'block', marginBottom: '4px' }}>
+                          ₱{Number(n.ticket?.fine_amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}
+                        </strong>
+                        <ul
+                          style={{
+                            margin: 0,
+                            paddingLeft: '16px',
+                            fontSize: '12px',
+                            lineHeight: 1.45,
+                            color: '#475569',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '3px',
+                          }}
+                        >
+                          {violations.map((v, idx) => (
+                            <li key={idx} style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                              {v}
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                    </div>
-                  ),
+                    );
+                  },
                 },
                 {
                   key: 'due_date',
                   label: 'Payment Due (TMO Office)',
                   render: n => (
-                    <div>
+                    <div style={{ whiteSpace: 'nowrap' }}>
                       <strong>{addWeekdays(n.ticket?.issued_at || n.created_at, 5)}</strong>
                       <div className="muted" style={{ fontSize: '11.5px' }}>Within 5 working days</div>
                     </div>
@@ -374,11 +395,11 @@ export default function Notifications() {
                   key: 'action',
                   label: 'Action',
                   render: n => (
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '148px' }}>
                       <Button
                         disabled={sendingId === n.id}
                         onClick={() => handleQuickSend(n)}
-                        style={{ padding: '6px 12px', fontSize: '12px' }}
+                        style={{ padding: '7px 12px', fontSize: '12px', width: '100%' }}
                       >
                         {sendingId === n.id
                           ? 'Sending…'
@@ -389,7 +410,7 @@ export default function Notifications() {
                       <Button
                         variant="secondary"
                         onClick={() => openComposeModal(n)}
-                        style={{ padding: '6px 10px', fontSize: '12px' }}
+                        style={{ padding: '7px 10px', fontSize: '12px', width: '100%' }}
                       >
                         📲 Phone SIM / Preview
                       </Button>
