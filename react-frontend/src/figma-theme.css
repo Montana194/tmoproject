@@ -1429,7 +1429,14 @@ th {
 }
 td {
   white-space: normal !important;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
   vertical-align: top;
+}
+td button,
+td .badge,
+td a.button {
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  overflow-wrap: normal !important;
 }

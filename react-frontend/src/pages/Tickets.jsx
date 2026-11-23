@@ -102,16 +102,18 @@ export default function Tickets({ history = false }) {
         const isPaid = t.status === 'paid';
         const busy = updatingId === t.id;
         return (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
             <button
               type="button"
               disabled={busy}
               onClick={() => handleStatusChange(t, 'unpaid')}
               style={{
-                padding: '4px 10px',
+                padding: '5px 12px',
                 borderRadius: '999px',
                 fontSize: '12px',
                 fontWeight: 700,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 cursor: busy ? 'wait' : 'pointer',
                 border: !isPaid ? '1.5px solid #d97706' : '1px solid #d1d5db',
                 background: !isPaid ? '#fef3c7' : '#ffffff',
@@ -125,10 +127,12 @@ export default function Tickets({ history = false }) {
               disabled={busy}
               onClick={() => handleStatusChange(t, 'paid')}
               style={{
-                padding: '4px 10px',
+                padding: '5px 12px',
                 borderRadius: '999px',
                 fontSize: '12px',
                 fontWeight: 700,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
                 cursor: busy ? 'wait' : 'pointer',
                 border: isPaid ? '1.5px solid #059669' : '1px solid #d1d5db',
                 background: isPaid ? '#d1fae5' : '#ffffff',
