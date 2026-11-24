@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DriverController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LicenseScannerController;
+use App\Http\Controllers\MlAnalyticsController;
 use App\Http\Controllers\OfficerController;
 use App\Http\Controllers\MobileAuthController;
 use App\Http\Controllers\TicketController;
@@ -44,6 +45,8 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::post('/sms-settings', [OperationsController::class, 'saveSmsSettings']);
     Route::post('/sms-settings/test', [OperationsController::class, 'testSmsSettings']);
     Route::get('/reports', [OperationsController::class, 'reports']);
+    Route::get('/ml/insights', [MlAnalyticsController::class, 'insights']);
+    Route::get('/ml/driver-risk/{driver}', [MlAnalyticsController::class, 'driverRisk'])->whereNumber('driver');
     Route::get('/officers', [OfficerController::class, 'index']);
     Route::post('/officers', [OfficerController::class, 'store']);
     Route::put('/officers/{officer}', [OfficerController::class, 'update'])->whereNumber('officer');
@@ -72,6 +75,8 @@ Route::prefix('mobile')->group(function () {
         Route::post('/quick-roadside-driver', [LicenseScannerController::class, 'quickCreate'])->middleware('throttle:30,1');
         Route::get('/drivers/{driver}', [DriverController::class, 'show'])->whereNumber('driver');
         Route::get('/drivers/{driver}/tickets', [DriverController::class, 'tickets'])->whereNumber('driver');
+        Route::get('/ml/driver-risk/{driver}', [MlAnalyticsController::class, 'driverRisk'])->whereNumber('driver');
+        Route::post('/notifications/{notification}/send', [OperationsController::class, 'sendNotification'])->whereNumber('notification');
         Route::get('/sms-relay/pending', [OperationsController::class, 'pendingSimRelay']);
         Route::post('/sms-relay/{notification}/confirm', [OperationsController::class, 'confirmSimRelay'])->whereNumber('notification');
     });

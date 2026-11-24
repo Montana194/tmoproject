@@ -105,15 +105,24 @@ class TicketController extends Controller
             return $ticket;
         });
 
+        $smsAutoSent = false;
+        $smsProvider = null;
+
         try {
             $gateway = app(SmsGatewayService::class);
             $settings = $gateway->getSettings();
             if ($gateway->isConfigured($settings) && !empty($settings['auto_send_on_ticket'])) {
                 $ticket->load(['driver', 'notification']);
                 if ($ticket->notification && !empty($ticket->driver?->phone)) {
-                    $res = $gateway->send($ticket->driver->phone, $ticket->notification->message);
+                    $res = $gateway->send(
+                        $ticket->driver->phone,
+                        $ticket->notification->message,
+                        $ticket->notification->id
+                    );
                     if ($res['ok']) {
                         $ticket->notification->update(['status' => 'sent']);
+                        $smsAutoSent = true;
+                        $smsProvider = $res['provider'] ?? 'SMS Gateway';
                     }
                 }
             }
@@ -122,7 +131,11 @@ class TicketController extends Controller
         }
 
         return response()->json(
-            ['data' => $ticket->load(['driver', 'officer:id,name', 'notification'])],
+            [
+                'data' => $ticket->load(['driver', 'officer:id,name', 'notification']),
+                'sms_auto_sent' => $smsAutoSent,
+                'sms_provider' => $smsProvider,
+            ],
             $ticket->wasRecentlyCreated ? 201 : 200
         );
     }

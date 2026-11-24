@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthProvider';
 
 const links = [
   ['/', '▦', 'Dashboard'],
+  ['/ml-insights', '✦', 'AI & ML Insights'],
   ['/drivers', '◉', 'Drivers'],
   ['/tickets', '▤', 'Tickets'],
   ['/history', '◎', 'Offense History'],
