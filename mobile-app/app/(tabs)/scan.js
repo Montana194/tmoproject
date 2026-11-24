@@ -1,12 +1,156 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, Image, Alert, Switch,
+  ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, Image, Alert, Switch, Animated,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { quickCreateRoadsideDriver, scanLicense } from '../../src/api/drivers';
-import { errorMessage } from '../../src/api/client';
+import client, { errorMessage } from '../../src/api/client';
+
+function IdScanSkeletonCard({ statusLabel }) {
+  const pulse = useRef(new Animated.Value(0.45)).current;
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.4, duration: 650, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  return (
+    <View style={skeletonStyles.card}>
+      <View style={skeletonStyles.topRow}>
+        <Animated.View style={[skeletonStyles.pill, { opacity: pulse }]} />
+        <Text style={skeletonStyles.label}>{statusLabel || 'AI Identifying ID & Driver Record…'}</Text>
+      </View>
+
+      <View style={skeletonStyles.headerRow}>
+        <Animated.View style={[skeletonStyles.avatar, { opacity: pulse }]} />
+        <View style={{ flex: 1, gap: 8 }}>
+          <Animated.View style={[skeletonStyles.lineLg, { opacity: pulse }]} />
+          <Animated.View style={[skeletonStyles.lineMd, { opacity: pulse }]} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Animated.View style={[skeletonStyles.badge, { opacity: pulse }]} />
+            <Animated.View style={[skeletonStyles.badgeWide, { opacity: pulse }]} />
+          </View>
+        </View>
+      </View>
+
+      <View style={skeletonStyles.gridRow}>
+        <Animated.View style={[skeletonStyles.statBox, { opacity: pulse }]} />
+        <Animated.View style={[skeletonStyles.statBox, { opacity: pulse }]} />
+      </View>
+
+      <Animated.View style={[skeletonStyles.lineFull, { opacity: pulse }]} />
+      <Animated.View style={[skeletonStyles.lineShort, { opacity: pulse }]} />
+      <Animated.View style={[skeletonStyles.buttonBar, { opacity: pulse }]} />
+    </View>
+  );
+}
+
+const skeletonStyles = StyleSheet.create({
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
+    shadowColor: '#1B4FD8',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  pill: {
+    width: 10,
+    height: 10,
+    borderRadius: 99,
+    backgroundColor: '#2563EB',
+  },
+  label: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#1E40AF',
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  avatar: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#E2E8F0',
+  },
+  lineLg: {
+    height: 16,
+    width: '72%',
+    borderRadius: 6,
+    backgroundColor: '#E2E8F0',
+  },
+  lineMd: {
+    height: 12,
+    width: '50%',
+    borderRadius: 6,
+    backgroundColor: '#E5E7EB',
+  },
+  badge: {
+    height: 20,
+    width: 78,
+    borderRadius: 99,
+    backgroundColor: '#DBEAFE',
+  },
+  badgeWide: {
+    height: 20,
+    width: 112,
+    borderRadius: 99,
+    backgroundColor: '#E2E8F0',
+  },
+  gridRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  statBox: {
+    flex: 1,
+    height: 46,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+  },
+  lineFull: {
+    height: 12,
+    width: '92%',
+    borderRadius: 6,
+    backgroundColor: '#E5E7EB',
+    marginBottom: 8,
+  },
+  lineShort: {
+    height: 12,
+    width: '65%',
+    borderRadius: 6,
+    backgroundColor: '#E5E7EB',
+    marginBottom: 14,
+  },
+  buttonBar: {
+    height: 44,
+    width: '100%',
+    borderRadius: 10,
+    backgroundColor: '#DBEAFE',
+  },
+});
 
 async function runCloudOcr(base64Data, mimeType = 'image/jpeg') {
   const form = new FormData();
@@ -50,6 +194,7 @@ export default function ScanLicenseScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const [mlRisk, setMlRisk] = useState(null);
 
   // Quick Roadside Profile & Ticket state
   const [showQuickForm, setShowQuickForm] = useState(false);
@@ -74,6 +219,8 @@ export default function ScanLicenseScreen() {
   async function verifyWithBackend(ocrText, manualLicense = '') {
     setBusy(true);
     setError('');
+    setMlRisk(null);
+    setStatusText('Identifying ID & checking Bongabong TMO registry…');
     try {
       const res = await scanLicense({
         license_number: manualLicense,
@@ -83,6 +230,12 @@ export default function ScanLicenseScreen() {
       setResult(data);
       if (data.detected_license && !manualLicense) {
         setLicenseInput(data.detected_license);
+      }
+      if (data.driver?.id) {
+        try {
+          const mlRes = await client.get(`/api/mobile/ml/driver-risk/${data.driver.id}`);
+          setMlRisk(mlRes.data?.data || null);
+        } catch (_) {}
       }
       if (data.scan_status === 'not_found') {
         applyExtractedProfile(data, manualLicense);
@@ -94,6 +247,7 @@ export default function ScanLicenseScreen() {
       setError(errorMessage(e));
     } finally {
       setBusy(false);
+      setStatusText('');
     }
   }
 
@@ -291,14 +445,11 @@ export default function ScanLicenseScreen() {
           {!!photoUri && (
             <Image source={{ uri: photoUri }} style={styles.preview} resizeMode="cover" />
           )}
-
-          {(scanning || !!statusText) && (
-            <View style={styles.statusRowBox}>
-              <ActivityIndicator size="small" color="#1B4FD8" />
-              <Text style={styles.statusText}>{statusText || 'Processing…'}</Text>
-            </View>
-          )}
         </View>
+
+        {(scanning || busy) && (
+          <IdScanSkeletonCard statusLabel={statusText || 'AI Identifying ID & Driver Record…'} />
+        )}
 
         <View style={styles.card}>
           <Text style={styles.label}>Detected License / Plate Number</Text>
@@ -333,7 +484,7 @@ export default function ScanLicenseScreen() {
           </TouchableOpacity>
         </View>
 
-        {driver && (
+        {!(scanning || busy) && driver && (
           <View style={styles.card}>
             <View style={styles.driverHeader}>
               <View style={styles.avatar}>
@@ -352,6 +503,22 @@ export default function ScanLicenseScreen() {
                   {result.repeat_offender && (
                     <View style={[styles.statusBadge, styles.badgeRed]}>
                       <Text style={styles.statusBadgeText}>⚠ Repeat Offender ({driver.tickets_count})</Text>
+                    </View>
+                  )}
+                  {mlRisk && (
+                    <View
+                      style={[
+                        styles.statusBadge,
+                        mlRisk.risk_level === 'High Risk'
+                          ? styles.badgeRed
+                          : mlRisk.risk_level === 'Medium Risk'
+                          ? styles.badgeAmber
+                          : styles.badgeGreen,
+                      ]}
+                    >
+                      <Text style={styles.statusBadgeText}>
+                        🧠 ML {mlRisk.risk_level} ({mlRisk.risk_score}%)
+                      </Text>
                     </View>
                   )}
                 </View>

@@ -14,6 +14,7 @@ import Officers from './pages/Officers';
 import Tickets from './pages/Tickets';
 import Notifications from './pages/Notifications';
 import Reports from './pages/Reports';
+import MlInsights from './pages/MlInsights';
 import Settings from './pages/Settings';
 
 function Layout() {
@@ -49,6 +50,7 @@ export default function App() {
               <Route path="history" element={<Tickets history />} />
               <Route path="notifications" element={<Notifications />} />
               <Route path="reports" element={<Reports />} />
+              <Route path="ml-insights" element={<MlInsights />} />
               <Route path="settings" element={<Settings />} />
             </Route>
           </Route>
