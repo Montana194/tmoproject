@@ -8,6 +8,12 @@ import { router } from 'expo-router';
 import { quickCreateRoadsideDriver, scanLicense } from '../../src/api/drivers';
 import client, { errorMessage } from '../../src/api/client';
 
+const ID_SCAN_MODES = [
+  { key: 'license', label: '🪪 Driver’s License', badge: 'LTO LICENSE ID', buttonLabel: '📡 Scan Driver’s License ID' },
+  { key: 'valid_id', label: '🪪 Other Valid ID', badge: 'GOVERNMENT / VALID ID', buttonLabel: '📡 Scan Other Valid ID' },
+  { key: 'school_id', label: '🎓 School ID', badge: 'STUDENT / SCHOOL ID (NO LICENSE)', buttonLabel: '📡 Scan School / Student ID' },
+];
+
 function IdScanSkeletonCard({ statusLabel }) {
   const pulse = useRef(new Animated.Value(0.45)).current;
 
@@ -26,7 +32,7 @@ function IdScanSkeletonCard({ statusLabel }) {
     <View style={skeletonStyles.card}>
       <View style={skeletonStyles.topRow}>
         <Animated.View style={[skeletonStyles.pill, { opacity: pulse }]} />
-        <Text style={skeletonStyles.label}>{statusLabel || 'AI Identifying ID & Driver Record…'}</Text>
+        <Text style={skeletonStyles.label}>{statusLabel || 'AI Scanning ID & Driver Record…'}</Text>
       </View>
 
       <View style={skeletonStyles.headerRow}>
@@ -56,8 +62,8 @@ function IdScanSkeletonCard({ statusLabel }) {
 const skeletonStyles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 20,
+    padding: 18,
     marginBottom: 14,
     borderWidth: 1,
     borderColor: '#DBEAFE',
@@ -186,6 +192,7 @@ const emptyQuickForm = {
 };
 
 export default function ScanLicenseScreen() {
+  const [idType, setIdType] = useState('license');
   const [photoUri, setPhotoUri] = useState('');
   const [licenseInput, setLicenseInput] = useState('');
   const [rawText, setRawText] = useState('');
@@ -203,6 +210,17 @@ export default function ScanLicenseScreen() {
   const [quickBusy, setQuickBusy] = useState(false);
   const [quickError, setQuickError] = useState('');
 
+  const activeMode = ID_SCAN_MODES.find(m => m.key === idType) || ID_SCAN_MODES[0];
+
+  function handleSelectIdType(nextType) {
+    setIdType(nextType);
+    if (nextType === 'school_id') {
+      setNoLicense(true);
+    } else if (nextType === 'license') {
+      setNoLicense(false);
+    }
+  }
+
   function applyExtractedProfile(data, fallbackLicense = '') {
     const prof = data?.extracted_profile || {};
     const detectedLic = data?.detected_license || fallbackLicense || '';
@@ -214,17 +232,21 @@ export default function ScanLicenseScreen() {
       date_of_birth: prof.date_of_birth || prev.date_of_birth || '1995-01-01',
       address: prof.address || prev.address || 'Bongabong, Oriental Mindoro',
     }));
+    if (idType === 'school_id') {
+      setNoLicense(true);
+    }
   }
 
   async function verifyWithBackend(ocrText, manualLicense = '') {
     setBusy(true);
     setError('');
     setMlRisk(null);
-    setStatusText('Identifying ID & checking Bongabong TMO registry…');
+    setStatusText(`Scanning ${activeMode.badge} & checking Bongabong TMO registry…`);
     try {
       const res = await scanLicense({
         license_number: manualLicense,
         raw_text: ocrText,
+        id_type: idType,
       });
       const data = res.data.data;
       setResult(data);
@@ -251,7 +273,7 @@ export default function ScanLicenseScreen() {
     }
   }
 
-  async function processImageAsset(asset) {
+  async function processScannedIdAsset(asset) {
     if (!asset) return;
     setPhotoUri(asset.uri);
     setResult(null);
@@ -260,20 +282,20 @@ export default function ScanLicenseScreen() {
     setLicenseInput('');
 
     if (!asset.base64) {
-      setError('Photo captured. Fill in the Quick Roadside Profile below to issue a ticket.');
+      setError('ID scanned. Complete the Quick Roadside Profile below to issue a citation ticket.');
       setShowQuickForm(true);
       return;
     }
 
     setScanning(true);
-    setStatusText('Analyzing ID / license photo with AI OCR…');
+    setStatusText(`Scanning ${activeMode.badge} with AI OCR…`);
     try {
       const extracted = await runCloudOcr(asset.base64, asset.mimeType || 'image/jpeg');
       setRawText(extracted);
-      setStatusText('Matching with Bongabong TMO registry…');
+      setStatusText('Matching scanned ID with Bongabong TMO registry…');
       await verifyWithBackend(extracted, '');
     } catch (e) {
-      setError('Could not auto-read text from the photo. You can fill in the Quick Roadside Profile below.');
+      setError('Could not auto-read text from the scanned ID. You can fill in the Quick Roadside Profile below.');
       setShowQuickForm(true);
     } finally {
       setScanning(false);
@@ -281,49 +303,49 @@ export default function ScanLicenseScreen() {
     }
   }
 
-  async function handleCaptureCamera() {
+  async function handleScanCamera() {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Camera Permission', 'Please allow camera access so TrafficGuard can scan IDs and licenses.');
+        Alert.alert('Scanner Permission', 'Please allow camera access so TrafficGuard can scan Driver’s Licenses, Valid IDs, and School IDs.');
         return;
       }
       const picked = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
-        quality: 0.6,
+        quality: 0.65,
         base64: true,
       });
       if (!picked.canceled && picked.assets?.[0]) {
-        await processImageAsset(picked.assets[0]);
+        await processScannedIdAsset(picked.assets[0]);
       }
     } catch (e) {
-      setError('Unable to open camera on this device.');
+      setError('Unable to open ID scanner on this device.');
     }
   }
 
-  async function handlePickGallery() {
+  async function handleScanGallery() {
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Photo Permission', 'Please allow photo library access to pick a license image.');
+        Alert.alert('Photo Permission', 'Please allow photo library access to scan an ID image.');
         return;
       }
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        quality: 0.6,
+        quality: 0.65,
         base64: true,
       });
       if (!picked.canceled && picked.assets?.[0]) {
-        await processImageAsset(picked.assets[0]);
+        await processScannedIdAsset(picked.assets[0]);
       }
     } catch (e) {
-      setError('Unable to open photo gallery.');
+      setError('Unable to open photo library for scanning.');
     }
   }
 
   function handleManualVerify() {
     if (!licenseInput.trim() && !rawText.trim()) {
-      setError('Capture an ID photo, enter a license number, or tap "No License / Unregistered Driver" below.');
+      setError('Scan a Driver’s License, Valid ID, or School ID, enter an ID number, or tap "No License / Unregistered Driver" below.');
       return;
     }
     verifyWithBackend(rawText.trim(), licenseInput.trim());
@@ -347,7 +369,7 @@ export default function ScanLicenseScreen() {
       return;
     }
     if (!noLicense && !quickForm.license_number.trim()) {
-      setQuickError('Enter a license/ID number or turn ON "Driver has No License".');
+      setQuickError('Enter a scanned License / Valid ID / School ID number or turn ON "Driver has No License".');
       return;
     }
 
@@ -356,8 +378,8 @@ export default function ScanLicenseScreen() {
       const res = await quickCreateRoadsideDriver({
         first_name: quickForm.first_name.trim(),
         last_name: quickForm.last_name.trim(),
-        license_number: noLicense ? '' : quickForm.license_number.trim().toUpperCase(),
-        no_license: noLicense,
+        license_number: quickForm.license_number.trim().toUpperCase(),
+        no_license: noLicense || idType === 'school_id',
         phone: quickForm.phone.trim(),
         date_of_birth: quickForm.date_of_birth.trim() || '1995-01-01',
         address: quickForm.address.trim() || 'Bongabong, Oriental Mindoro',
@@ -365,7 +387,7 @@ export default function ScanLicenseScreen() {
 
       const createdDriver = res.data.data;
       const params = { driver_id: String(createdDriver.id) };
-      if (noLicense) {
+      if (noLicense || idType === 'school_id') {
         params.preset_violation = 'No license';
       }
       router.push({ pathname: '/(tabs)/issue', params });
@@ -381,10 +403,11 @@ export default function ScanLicenseScreen() {
     setLicenseInput('');
     setRawText('');
     setResult(null);
+    setMlRisk(null);
     setError('');
     setStatusText('');
     setShowQuickForm(false);
-    setNoLicense(false);
+    setNoLicense(idType === 'school_id');
     setQuickForm(emptyQuickForm);
     setQuickError('');
   }
@@ -393,14 +416,14 @@ export default function ScanLicenseScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: '#F3F4F6' }}
+      style={{ flex: 1, backgroundColor: '#F2F2F7' }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <View style={styles.badgeRow}>
             <View style={styles.aiBadge}>
-              <Text style={styles.aiBadgeText}>AI OCR AUTO-FILL · ROADSIDE TICKET</Text>
+              <Text style={styles.aiBadgeText}>AI ID SCANNER · {activeMode.badge}</Text>
             </View>
             {(result || licenseInput || photoUri || showQuickForm) ? (
               <TouchableOpacity onPress={reset}>
@@ -409,28 +432,47 @@ export default function ScanLicenseScreen() {
             ) : null}
           </View>
 
-          <Text style={styles.title}>AI License / ID Scanner</Text>
+          <Text style={styles.title}>Scan Driver’s License, Valid ID, or School ID</Text>
           <Text style={styles.sub}>
-            Scan any LTO Driver’s License, valid ID, or vehicle plate. If the driver is unregistered or has no license, AI OCR auto-fills their Roadside Profile for instant ticketing.
+            Select the ID type below to scan the motorist’s LTO Driver’s License. If the driver has no license, scan any Valid Government ID or Student / School ID to auto-fill their Roadside Profile.
           </Text>
+
+          {/* Segmented ID Type Selector (License ID / Valid ID / School ID) */}
+          <View style={styles.modeSelectorRow}>
+            {ID_SCAN_MODES.map(mode => {
+              const active = idType === mode.key;
+              return (
+                <TouchableOpacity
+                  key={mode.key}
+                  style={[styles.modeTab, active && styles.modeTabActive]}
+                  onPress={() => handleSelectIdType(mode.key)}
+                  disabled={scanning || busy}
+                >
+                  <Text style={[styles.modeTabText, active && styles.modeTabTextActive]}>
+                    {mode.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
 
           <View style={styles.btnStack}>
             <TouchableOpacity
               style={[styles.primaryBtn, (scanning || busy) && { opacity: 0.65 }]}
-              onPress={handleCaptureCamera}
+              onPress={handleScanCamera}
               disabled={scanning || busy}
             >
               <Text style={styles.primaryBtnText}>
-                {scanning ? 'Scanning with AI…' : '📷 Capture License / ID / Plate'}
+                {scanning ? `Scanning ${activeMode.badge}…` : activeMode.buttonLabel}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.secondaryBtn, (scanning || busy) && { opacity: 0.65 }]}
-              onPress={handlePickGallery}
+              onPress={handleScanGallery}
               disabled={scanning || busy}
             >
-              <Text style={styles.secondaryBtnText}>🖼️ Choose Photo from Gallery</Text>
+              <Text style={styles.secondaryBtnText}>🖼️ Scan ID from Photo Library</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -443,28 +485,45 @@ export default function ScanLicenseScreen() {
           </View>
 
           {!!photoUri && (
-            <Image source={{ uri: photoUri }} style={styles.preview} resizeMode="cover" />
+            <View style={styles.scannerFrameWrap}>
+              <Image source={{ uri: photoUri }} style={styles.preview} resizeMode="cover" />
+              <View style={styles.scanTagPill}>
+                <Text style={styles.scanTagText}>✓ SCANNED: {activeMode.badge}</Text>
+              </View>
+            </View>
           )}
         </View>
 
         {(scanning || busy) && (
-          <IdScanSkeletonCard statusLabel={statusText || 'AI Identifying ID & Driver Record…'} />
+          <IdScanSkeletonCard statusLabel={statusText || `AI Scanning ${activeMode.badge}…`} />
         )}
 
         <View style={styles.card}>
-          <Text style={styles.label}>Detected License / Plate Number</Text>
+          <Text style={styles.label}>
+            {idType === 'school_id'
+              ? 'Scanned School / Student ID Number'
+              : idType === 'valid_id'
+              ? 'Scanned Valid Government ID Number'
+              : 'Scanned Driver’s License / ID Number'}
+          </Text>
           <TextInput
             style={styles.input}
             value={licenseInput}
             onChangeText={(v) => setLicenseInput(v.toUpperCase())}
-            placeholder="e.g. D01-23-456789"
+            placeholder={
+              idType === 'school_id'
+                ? 'e.g. SCH-2023-00123'
+                : idType === 'valid_id'
+                ? 'e.g. NID-12345678'
+                : 'e.g. D01-23-456789'
+            }
             autoCapitalize="characters"
             placeholderTextColor="#9CA3AF"
           />
 
           {!!rawText && (
             <View style={styles.rawBox}>
-              <Text style={styles.rawLabel}>Extracted AI OCR Text:</Text>
+              <Text style={styles.rawLabel}>Extracted AI ID Scanner Text:</Text>
               <Text style={styles.rawContent} numberOfLines={4}>{rawText}</Text>
             </View>
           )}
@@ -479,7 +538,7 @@ export default function ScanLicenseScreen() {
             {busy ? (
               <ActivityIndicator color="#fff" />
             ) : (
-              <Text style={styles.primaryBtnText}>🔍 Check Registry / Auto-Fill</Text>
+              <Text style={styles.primaryBtnText}>🔍 Verify Scanned ID / Auto-Fill</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -525,7 +584,7 @@ export default function ScanLicenseScreen() {
               </View>
             </View>
 
-            <Text style={styles.detailRow}>License: <Text style={styles.detailVal}>{driver.license_number}</Text></Text>
+            <Text style={styles.detailRow}>ID / License No.: <Text style={styles.detailVal}>{driver.license_number}</Text></Text>
             <Text style={styles.detailRow}>Contact: <Text style={styles.detailVal}>{driver.phone}</Text></Text>
             <Text style={styles.detailRow}>Total Tickets: <Text style={styles.detailVal}>{driver.tickets_count}</Text></Text>
 
@@ -540,73 +599,101 @@ export default function ScanLicenseScreen() {
           </View>
         )}
 
-        {showQuickForm && (
+        {result && result.scan_status === 'multiple_matches' && !driver && (
+          <View style={styles.card}>
+            <Text style={styles.title}>Select Matching Driver</Text>
+            {result.matches.map((m) => (
+              <TouchableOpacity
+                key={m.id}
+                style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#E5E7EB' }}
+                onPress={() => setResult({ ...result, driver: m, repeat_offender: m.tickets_count >= 2 })}
+              >
+                <Text style={{ fontWeight: '700', color: '#111827' }}>{m.first_name} {m.last_name}</Text>
+                <Text style={{ fontSize: 12, color: '#6B7280' }}>{m.license_number} · {m.tickets_count} ticket(s)</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+
+        {/* QUICK ROADSIDE PROFILE & TICKET (UNREGISTERED / VALID ID / SCHOOL ID / NO LICENSE DRIVER) */}
+        {(showQuickForm || (result && result.scan_status === 'not_found' && !driver)) && (
           <View style={[styles.card, styles.quickCard]}>
             <View style={styles.badgeRow}>
               <View style={[styles.aiBadge, { backgroundColor: '#FEF3C7' }]}>
-                <Text style={[styles.aiBadgeText, { color: '#B45309' }]}>
-                  ⚡ QUICK ROADSIDE PROFILE & TICKET
+                <Text style={[styles.aiBadgeText, { color: '#92400E' }]}>
+                  ⚡ QUICK ROADSIDE PROFILE ({activeMode.badge})
                 </Text>
               </View>
             </View>
 
-            <Text style={styles.title}>
-              {result?.scan_status === 'not_found'
-                ? 'Driver Not Registered — Quick Capture'
-                : 'Unlicensed / Roadside Driver Capture'}
-            </Text>
+            <Text style={styles.title}>Unregistered / No-License Driver</Text>
             <Text style={styles.sub}>
-              Fields found on the scanned ID are auto-filled below. Complete the driver’s info to create their record and issue a ticket immediately.
+              {rawText
+                ? `AI Scanned text from the ${activeMode.badge} has been auto-filled below. Verify the driver’s mobile number to create their record and issue a ticket immediately.`
+                : 'Scan a Valid ID or School ID above, or enter the driver’s details below to create a Roadside Profile and proceed directly to ticketing.'}
             </Text>
 
             <View style={styles.switchRow}>
               <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={styles.switchTitle}>🚫 Driver has NO License</Text>
+                <Text style={styles.switchTitle}>Driver has No Driver’s License</Text>
                 <Text style={styles.switchSub}>
-                  Auto-generates tracking code (NOLC) and pre-selects "No license" violation (₱1,000)
+                  {idType === 'school_id'
+                    ? 'Identified via School / Student ID — automatically flags "No Driver’s License" violation.'
+                    : 'Auto-generates an official temporary ID (NOLC-YYMMDD-XXXX) and presets "No license" violation.'}
                 </Text>
               </View>
               <Switch
                 value={noLicense}
                 onValueChange={setNoLicense}
-                trackColor={{ false: '#D1D5DB', true: '#93C5FD' }}
-                thumbColor={noLicense ? '#1B4FD8' : '#F3F4F6'}
+                trackColor={{ false: '#D1D5DB', true: '#F59E0B' }}
+                thumbColor={noLicense ? '#B45309' : '#F3F4F6'}
               />
             </View>
 
-            <Text style={styles.label}>First Name *</Text>
-            <TextInput
-              style={styles.input}
-              value={quickForm.first_name}
-              onChangeText={(v) => setQuickForm({ ...quickForm, first_name: v })}
-              placeholder="e.g. Juan"
-              placeholderTextColor="#9CA3AF"
-            />
-
-            <Text style={styles.label}>Last Name *</Text>
-            <TextInput
-              style={styles.input}
-              value={quickForm.last_name}
-              onChangeText={(v) => setQuickForm({ ...quickForm, last_name: v })}
-              placeholder="e.g. Dela Cruz"
-              placeholderTextColor="#9CA3AF"
-            />
-
-            {!noLicense && (
+            {(!noLicense || !!quickForm.license_number) && (
               <>
-                <Text style={styles.label}>License / Valid ID / Plate Number *</Text>
+                <Text style={styles.label}>
+                  {idType === 'school_id'
+                    ? 'Scanned School / Student ID No.'
+                    : idType === 'valid_id'
+                    ? 'Scanned Valid Government ID No.'
+                    : 'Scanned License / ID No. *'}
+                </Text>
                 <TextInput
                   style={styles.input}
                   value={quickForm.license_number}
                   onChangeText={(v) => setQuickForm({ ...quickForm, license_number: v.toUpperCase() })}
-                  placeholder="e.g. D01-23-456789 or PLATE-ABC123"
+                  placeholder={idType === 'school_id' ? 'e.g. SCH-2023-00123' : 'e.g. D01-23-456789'}
                   autoCapitalize="characters"
                   placeholderTextColor="#9CA3AF"
                 />
               </>
             )}
 
-            <Text style={styles.label}>Mobile Number (for SMS citation notice) *</Text>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>First Name *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={quickForm.first_name}
+                  onChangeText={(v) => setQuickForm({ ...quickForm, first_name: v })}
+                  placeholder="Juan"
+                  placeholderTextColor="#9CA3AF"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Last Name *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={quickForm.last_name}
+                  onChangeText={(v) => setQuickForm({ ...quickForm, last_name: v })}
+                  placeholder="Dela Cruz"
+                  placeholderTextColor="#9CA3AF"
+                />
+              </View>
+            </View>
+
+            <Text style={styles.label}>Mobile Number (for Auto-SMS Ticket Alert) *</Text>
             <TextInput
               style={styles.input}
               value={quickForm.phone}
@@ -644,7 +731,7 @@ export default function ScanLicenseScreen() {
               {quickBusy ? (
                 <ActivityIndicator color="#fff" />
               ) : (
-                <Text style={styles.primaryBtnText}>⚡ Save Profile & Issue Ticket Now →</Text>
+                <Text style={styles.primaryBtnText}>⚡ Save Scanned Profile & Issue Ticket →</Text>
               )}
             </TouchableOpacity>
           </View>
@@ -656,42 +743,103 @@ export default function ScanLicenseScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 16, paddingBottom: 42, maxWidth: 940, width: '100%', alignSelf: 'center' },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: 'rgba(15,23,42,0.06)', shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.04, shadowRadius: 12, elevation: 2 },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(15,23,42,0.06)',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 2,
+  },
   quickCard: { borderColor: '#F59E0B', borderWidth: 1.5 },
   badgeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   aiBadge: { backgroundColor: '#DBEAFE', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   aiBadgeText: { color: '#1D4ED8', fontSize: 11, fontWeight: '700' },
   resetText: { color: '#1B4FD8', fontWeight: '600', fontSize: 13 },
-  title: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 4 },
-  sub: { fontSize: 13, color: '#6B7280', marginBottom: 14, lineHeight: 19 },
+  title: { fontSize: 18.5, fontWeight: '800', color: '#0F172A', marginBottom: 4, letterSpacing: -0.3 },
+  sub: { fontSize: 13, color: '#64748B', marginBottom: 14, lineHeight: 19 },
+  modeSelectorRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+    marginBottom: 14,
+  },
+  modeTab: {
+    flex: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeTabActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    elevation: 1,
+  },
+  modeTabText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#64748B',
+    textAlign: 'center',
+  },
+  modeTabTextActive: {
+    color: '#1D4ED8',
+    fontWeight: '800',
+  },
   btnStack: { gap: 10 },
   label: { fontSize: 13, fontWeight: '600', color: '#374151', marginBottom: 6 },
   input: {
-    borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 8, padding: 12,
+    borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 10, padding: 12,
     fontSize: 15, color: '#111827', marginBottom: 12, backgroundColor: '#F9FAFB',
   },
-  primaryBtn: { backgroundColor: '#1B4FD8', borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
+  primaryBtn: { backgroundColor: '#2563EB', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  secondaryBtn: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
+  secondaryBtn: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
   secondaryBtnText: { color: '#1D4ED8', fontWeight: '700', fontSize: 14 },
-  amberBtn: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
+  amberBtn: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
   amberBtnText: { color: '#B45309', fontWeight: '700', fontSize: 13 },
   switchRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A',
-    borderRadius: 10, padding: 12, marginBottom: 14,
+    borderRadius: 12, padding: 12, marginBottom: 14,
   },
   switchTitle: { fontSize: 14, fontWeight: '700', color: '#92400E' },
   switchSub: { fontSize: 12, color: '#B45309', marginTop: 2, lineHeight: 16 },
-  preview: { width: '100%', height: 190, borderRadius: 10, marginTop: 14, borderWidth: 1, borderColor: '#E5E7EB' },
-  statusRowBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, backgroundColor: '#EFF6FF', padding: 10, borderRadius: 8 },
-  statusText: { color: '#1D4ED8', fontSize: 13, fontWeight: '600' },
-  rawBox: { backgroundColor: '#F9FAFB', borderRadius: 8, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: '#E5E7EB' },
+  scannerFrameWrap: {
+    marginTop: 14,
+    borderRadius: 14,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: '#2563EB',
+    position: 'relative',
+  },
+  preview: { width: '100%', height: 195 },
+  scanTagPill: {
+    position: 'absolute',
+    bottom: 10,
+    right: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  scanTagText: { color: '#A7F3D0', fontSize: 11, fontWeight: '700' },
+  rawBox: { backgroundColor: '#F9FAFB', borderRadius: 10, padding: 10, marginBottom: 12, borderWidth: 1, borderColor: '#E5E7EB' },
   rawLabel: { fontSize: 11, fontWeight: '700', color: '#6B7280', marginBottom: 4 },
   rawContent: { fontSize: 12, color: '#374151' },
   errorText: { color: '#DC2626', fontSize: 13, marginBottom: 10 },
   driverHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#1B4FD8', alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontWeight: '700', fontSize: 16 },
   driverName: { fontSize: 17, fontWeight: '700', color: '#111827', marginBottom: 4 },
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
