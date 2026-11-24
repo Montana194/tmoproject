@@ -961,15 +961,16 @@ export default function IssueTicketScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F3F4F6' },
-  content: { padding: 14, gap: 12, paddingBottom: 36 },
+  root: { flex: 1, backgroundColor: '#F2F2F7' },
+  content: { padding: 20, gap: 16, paddingBottom: 44, maxWidth: 960, width: '100%', alignSelf: 'center' },
   officialBanner: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#1E3A8A', padding: 12, borderRadius: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: '#0F2540', padding: 18, borderRadius: 20,
+    shadowColor: '#0F172A', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.14, shadowRadius: 14, elevation: 3,
   },
-  officialBannerTitle: { color: '#fff', fontWeight: '800', fontSize: 13, letterSpacing: 0.4 },
-  officialBannerSub: { color: '#BFDBFE', fontSize: 11, marginTop: 2 },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E5E7EB' },
+  officialBannerTitle: { color: '#fff', fontWeight: '800', fontSize: 14, letterSpacing: 0.3 },
+  officialBannerSub: { color: '#93C5FD', fontSize: 11.5, marginTop: 3 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 20, padding: 18, borderWidth: 1, borderColor: 'rgba(15,23,42,0.06)', shadowColor: '#0F172A', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.04, shadowRadius: 12, elevation: 2 },
   sectionHeader: { fontSize: 15, fontWeight: '700', color: '#111827', marginBottom: 8 },
   helperSub: { fontSize: 12, color: '#6B7280', marginBottom: 10, lineHeight: 17 },
   label: { fontSize: 12, fontWeight: '600', color: '#374151', marginBottom: 5 },

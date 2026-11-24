@@ -1440,3 +1440,245 @@ td a.button {
   word-break: keep-all !important;
   overflow-wrap: normal !important;
 }
+
+/* ==========================================================================
+   APPLE MACBOOK PRO 14" (1512x982 RETINA · macOS SEQUOIA HIG) UI/UX UPGRADE
+   ========================================================================== */
+:root {
+  --apple-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --apple-canvas: #f5f5f7;
+  --apple-card-bg: rgba(255, 255, 255, 0.92);
+  --apple-glass-bg: rgba(255, 255, 255, 0.78);
+  --apple-border: rgba(15, 23, 42, 0.075);
+  --apple-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 10px 28px -6px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --apple-shadow-hover: 0 4px 12px rgba(15, 23, 42, 0.05), 0 18px 36px -8px rgba(29, 78, 216, 0.10);
+  --apple-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body {
+  font-family: var(--apple-font) !important;
+  background-color: var(--apple-canvas) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, .stat strong {
+  font-family: var(--apple-font) !important;
+  letter-spacing: -0.024em;
+}
+
+/* macOS Sequoia Frosted Vibrancy Sidebar */
+.sidebar {
+  width: 256px;
+  background: linear-gradient(180deg, #0a1829 0%, #0d213a 52%, #081526 100%) !important;
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.09), 8px 0 32px rgba(2, 6, 23, 0.16);
+}
+
+.main-shell {
+  margin-left: 256px;
+  background: radial-gradient(1200px 500px at 50% -120px, rgba(37, 99, 235, 0.055), transparent 70%), var(--apple-canvas);
+}
+
+.sidebar nav a {
+  border-radius: 11px !important;
+  padding: 10px 14px !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.01em;
+  transition: all 0.2s var(--apple-ease) !important;
+}
+
+.sidebar nav a:hover {
+  background: rgba(255, 255, 255, 0.075) !important;
+  transform: translateX(2px);
+}
+
+.sidebar nav a.active {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  box-shadow: 0 6px 16px -3px rgba(37, 99, 235, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+}
+
+/* macOS Sequoia Translucent Topbar with Traffic Lights & Spotlight Search */
+.topbar {
+  height: 70px !important;
+  padding: 0 32px !important;
+  background: var(--apple-glass-bg) !important;
+  backdrop-filter: saturate(190%) blur(22px) !important;
+  -webkit-backdrop-filter: saturate(190%) blur(22px) !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) !important;
+}
+
+.macos-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex: 1;
+  min-width: 0;
+}
+
+.macos-traffic-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  flex-shrink: 0;
+}
+
+.macos-traffic-dots span {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.45);
+}
+
+.macos-traffic-dots .dot-red {
+  background: #ff5f57;
+  border: 0.5px solid #e0443e;
+}
+.macos-traffic-dots .dot-amber {
+  background: #febc2e;
+  border: 0.5px solid #d89e24;
+}
+.macos-traffic-dots .dot-green {
+  background: #28c840;
+  border: 0.5px solid #1aab29;
+}
+
+.global-search {
+  max-width: 490px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  background: rgba(241, 245, 249, 0.85) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+  transition: all 0.2s var(--apple-ease) !important;
+}
+
+.global-search:focus-within {
+  background: #ffffff !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3.5px rgba(37, 99, 235, 0.16), 0 4px 12px rgba(15, 23, 42, 0.05) !important;
+}
+
+.macos-kbd-hint {
+  font-family: var(--apple-font);
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 2px 6px;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.08);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.macos-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.macos-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #065f46;
+  background: rgba(209, 250, 229, 0.75);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.macos-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+/* MacBook Pro 14" (1512px) Content Canvas & Cards */
+.content {
+  max-width: 1440px !important;
+  padding: 28px 34px 44px !important;
+}
+
+.panel,
+.stat {
+  background: var(--apple-card-bg) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--apple-border) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--apple-shadow-card) !important;
+  transition: transform 0.22s var(--apple-ease), box-shadow 0.22s var(--apple-ease) !important;
+}
+
+.stat:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--apple-shadow-hover) !important;
+}
+
+.button {
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+  transition: all 0.18s var(--apple-ease) !important;
+}
+
+.button.primary {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+.button.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e40af 100%) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+}
+
+/* MacBook Pro 14" Exact Viewport Tuning (1280px – 1600px) */
+@media (min-width: 1200px) and (max-width: 1600px) {
+  .sidebar {
+    width: 244px;
+  }
+  .main-shell {
+    margin-left: 244px;
+  }
+  .content {
+    padding: 26px 30px 40px !important;
+  }
+  .stats {
+    gap: 16px;
+  }
+  .stat {
+    padding: 20px 22px;
+  }
+  .stat strong {
+    font-size: 31px;
+  }
+  th, td {
+    padding: 14px 18px;
+  }
+}
+
+@media (max-width: 900px) {
+  .macos-traffic-dots,
+  .macos-kbd-hint,
+  .macos-live-pill {
+    display: none;
+  }
+}
