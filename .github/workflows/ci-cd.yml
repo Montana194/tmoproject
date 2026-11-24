@@ -1,0 +1,59 @@
+name: TrafficGuard CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - add-ai-and-machine-learning
+      - improving-the-ui-ux-of-the-web-system
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  laravel-backend-verify:
+    name: Laravel 11 API & ML Service Verification
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, xml, ctype, json, pdo, pdo_mysql
+
+      - name: Verify PHP Syntax Across Controllers, Models & ML Services
+        run: |
+          find app routes config -name "*.php" -print0 | xargs -0 -n1 php -l
+
+  react-frontend-build:
+    name: React 19 Production Build & Asset Check
+    runs-on: ubuntu-latest
+    needs: laravel-backend-verify
+    defaults:
+      run:
+        working-directory: ./react-frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: react-frontend/package-lock.json
+
+      - name: Install Frontend Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build Production Web Portal
+        env:
+          CI: false
+        run: npm run build
