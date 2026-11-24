@@ -8,8 +8,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { getDriver, searchDrivers } from '../../src/api/drivers';
 import { issueTicket } from '../../src/api/tickets';
-import { errorMessage } from '../../src/api/client';
-import { sendRealSmsFromDevice } from '../../src/utils/smsRelay';
+import client, { errorMessage } from '../../src/api/client';
 
 // Official Bongabong Comprehensive Traffic and Road Safety Code (Series of 2025) — Annex B & Annex C
 export const BONGABONG_VIOLATIONS = [
@@ -253,15 +252,33 @@ export default function IssueTicketScreen() {
         created?.notification?.message ||
         `BONGABONG TMO REMINDER: Hi ${selectedDriver.first_name} ${selectedDriver.last_name}, your Traffic Citation Ticket ${created.ticket_number} for [${violationLabels.join(' + ')}] has an amount due of PHP ${Number(totalFine).toFixed(2)}. Please pay at the Bongabong Municipal Treasurer's / TMO Office within 5 working days.`;
 
-      // Automatically transmit real SMS via phone SIM card
-      let smsAutoResult = { ok: false };
-      if (targetPhone) {
-        smsAutoResult = await sendRealSmsFromDevice(targetPhone, smsBody, created?.notification?.id, false);
+      // Backend auto-sends SMS via SMS Gateway (just like the Web App — no redirect to phone SMS app!)
+      let smsDelivered = Boolean(res.data?.sms_auto_sent || created?.notification?.status === 'sent');
+      let smsProvider = res.data?.sms_provider || 'SMS Gateway';
+      let smsStatusMsg = smsDelivered
+        ? `Real SMS Payment Reminder automatically sent to ${targetPhone} via ${smsProvider}.`
+        : '';
+
+      if (!smsDelivered && created?.notification?.id && targetPhone) {
+        try {
+          const smsRes = await client.post(`/api/mobile/notifications/${created.notification.id}/send`, {
+            recipient: targetPhone,
+            message: smsBody,
+          });
+          if (smsRes.data?.delivered_via_gateway) {
+            smsDelivered = true;
+            smsProvider = smsRes.data?.provider || 'SMS Gateway';
+            smsStatusMsg = smsRes.data?.message || `Real SMS sent to ${targetPhone}.`;
+          }
+        } catch (_) {}
       }
 
       setIssuedTicket({
         ...created,
-        _smsDelivered: smsAutoResult.ok,
+        _smsDelivered: smsDelivered,
+        _smsProvider: smsProvider,
+        _smsStatusMsg: smsStatusMsg,
+        _smsResending: false,
         _smsPhone: targetPhone,
         _smsBody: smsBody,
         _meta: {
@@ -495,33 +512,57 @@ export default function IssueTicketScreen() {
               }}
             >
               {issuedTicket._smsDelivered
-                ? `✓ Real SMS Payment Reminder Sent via Phone SIM to ${issuedTicket._smsPhone || d.phone}`
+                ? `✓ Auto-Sent Real SMS to ${issuedTicket._smsPhone || d.phone} (${issuedTicket._smsProvider || 'SMS Gateway'})`
                 : `📲 Driver Registered Mobile: ${issuedTicket._smsPhone || d.phone}`}
             </Text>
+            {!!issuedTicket._smsStatusMsg && (
+              <Text style={{ fontSize: 12, color: '#047857', marginBottom: 8 }}>
+                {issuedTicket._smsStatusMsg}
+              </Text>
+            )}
             <TouchableOpacity
+              disabled={issuedTicket._smsResending}
               style={{
                 backgroundColor: '#059669',
                 borderRadius: 8,
                 paddingVertical: 10,
                 paddingHorizontal: 14,
                 alignItems: 'center',
+                opacity: issuedTicket._smsResending ? 0.65 : 1,
               }}
               onPress={async () => {
-                const res = await sendRealSmsFromDevice(
-                  issuedTicket._smsPhone || d.phone,
-                  issuedTicket._smsBody || issuedTicket.notification?.message,
-                  issuedTicket.notification?.id,
-                  true
-                );
-                if (res.ok) {
-                  setIssuedTicket(prev => ({ ...prev, _smsDelivered: true }));
+                if (!issuedTicket.notification?.id) return;
+                setIssuedTicket(prev => ({ ...prev, _smsResending: true }));
+                try {
+                  const smsRes = await client.post(
+                    `/api/mobile/notifications/${issuedTicket.notification.id}/send`,
+                    {
+                      recipient: issuedTicket._smsPhone || d.phone,
+                      message: issuedTicket._smsBody || issuedTicket.notification?.message,
+                    }
+                  );
+                  setIssuedTicket(prev => ({
+                    ...prev,
+                    _smsResending: false,
+                    _smsDelivered: Boolean(smsRes.data?.delivered_via_gateway),
+                    _smsProvider: smsRes.data?.provider || prev._smsProvider,
+                    _smsStatusMsg: smsRes.data?.message || `SMS sent to ${prev._smsPhone || d.phone}.`,
+                  }));
+                } catch (err) {
+                  setIssuedTicket(prev => ({
+                    ...prev,
+                    _smsResending: false,
+                    _smsStatusMsg: errorMessage(err),
+                  }));
                 }
               }}
             >
               <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13.5 }}>
-                {issuedTicket._smsDelivered
-                  ? `↻ Resend Real SMS to ${issuedTicket._smsPhone || d.phone}`
-                  : `📲 Send Real SMS to ${issuedTicket._smsPhone || d.phone}`}
+                {issuedTicket._smsResending
+                  ? 'Sending via SMS Gateway…'
+                  : issuedTicket._smsDelivered
+                  ? `↻ Resend Auto-SMS to ${issuedTicket._smsPhone || d.phone}`
+                  : `✉ Auto-Send SMS to ${issuedTicket._smsPhone || d.phone}`}
               </Text>
             </TouchableOpacity>
           </View>
