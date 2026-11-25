@@ -1,10 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, Image, Alert, Switch, Animated,
+  View, Text, TextInput, TouchableOpacity, StyleSheet, Modal, useWindowDimensions,
+  ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, Image, Alert, Switch, Animated, Vibration,
 } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { quickCreateRoadsideDriver, scanLicense } from '../../src/api/drivers';
 import client, { errorMessage } from '../../src/api/client';
 
@@ -159,27 +161,53 @@ const skeletonStyles = StyleSheet.create({
 });
 
 async function runCloudOcr(base64Data, mimeType = 'image/jpeg') {
-  const form = new FormData();
-  form.append('base64Image', `data:${mimeType};base64,${base64Data}`);
-  form.append('language', 'eng');
-  form.append('isOverlayRequired', 'false');
-  form.append('OCREngine', '2');
+  const attempts = [
+    { engine: '2', delayMs: 0 },
+    { engine: '2', delayMs: 1800 },
+    { engine: '1', delayMs: 2500 },
+  ];
 
-  const response = await fetch('https://api.ocr.space/parse/image', {
-    method: 'POST',
-    headers: {
-      apikey: 'helloworld',
-    },
-    body: form,
-  });
+  let lastErr = null;
+  for (const attempt of attempts) {
+    if (attempt.delayMs > 0) {
+      await new Promise(r => setTimeout(r, attempt.delayMs));
+    }
+    try {
+      const form = new FormData();
+      form.append('base64Image', `data:${mimeType};base64,${base64Data}`);
+      form.append('language', 'eng');
+      form.append('isOverlayRequired', 'false');
+      form.append('OCREngine', attempt.engine);
 
-  if (!response.ok) {
-    throw new Error('OCR service unavailable.');
+      const response = await fetch('https://api.ocr.space/parse/image', {
+        method: 'POST',
+        headers: {
+          apikey: 'helloworld',
+        },
+        body: form,
+      });
+
+      if (response.status === 429) {
+        lastErr = new Error('OCR rate limit reached, retrying…');
+        continue;
+      }
+      if (!response.ok) {
+        lastErr = new Error('OCR service unavailable.');
+        continue;
+      }
+
+      const json = await response.json();
+      const rawParsed = json?.ParsedResults?.[0]?.ParsedText || '';
+      const cleaned = rawParsed.replace(/\[Note:.*?\]/gis, '').trim();
+      if (cleaned) {
+        return cleaned;
+      }
+    } catch (e) {
+      lastErr = e;
+    }
   }
 
-  const json = await response.json();
-  const parsed = json?.ParsedResults?.[0]?.ParsedText || '';
-  return parsed.trim();
+  throw lastErr || new Error('OCR service unavailable.');
 }
 
 const emptyQuickForm = {
@@ -192,12 +220,32 @@ const emptyQuickForm = {
 };
 
 export default function ScanLicenseScreen() {
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const [isFocused, setIsFocused] = useState(false);
   const [idType, setIdType] = useState('license');
+  const [isPortraitId, setIsPortraitId] = useState(false);
+  const idBoxWidth = isPortraitId ? Math.round(screenW * 0.70) : Math.round(screenW * 0.88);
+  const idBoxHeight = isPortraitId ? Math.round(idBoxWidth * 1.46) : Math.round(idBoxWidth / 1.586);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanSide, setScanSide] = useState('front'); // 'front' | 'back'
+  const [transitionBanner, setTransitionBanner] = useState('');
+  const [cameraReady, setCameraReady] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [autoScanEnabled, setAutoScanEnabled] = useState(false);
+  const [autoCountdown, setAutoCountdown] = useState(null);
+  const cameraRef = useRef(null);
+  const laserAnim = useRef(new Animated.Value(0)).current;
+
+  const [frontAsset, setFrontAsset] = useState(null);
+  const [backAsset, setBackAsset] = useState(null);
   const [photoUri, setPhotoUri] = useState('');
+  const [backPhotoUri, setBackPhotoUri] = useState('');
   const [licenseInput, setLicenseInput] = useState('');
   const [rawText, setRawText] = useState('');
   const [scanning, setScanning] = useState(false);
   const [statusText, setStatusText] = useState('');
+  const [scanStep, setScanStep] = useState(0); // 1=Reading Front, 2=Reading Back, 3=Checking Registry
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
@@ -212,12 +260,45 @@ export default function ScanLicenseScreen() {
 
   const activeMode = ID_SCAN_MODES.find(m => m.key === idType) || ID_SCAN_MODES[0];
 
+  // Track tab focus so Android CameraView only mounts when AI Scan tab is active (prevents black camera)
+  useFocusEffect(
+    useCallback(() => {
+      setIsFocused(true);
+      return () => {
+        setIsFocused(false);
+        setCameraReady(false);
+        setTorchOn(false);
+        setAutoCountdown(null);
+      };
+    }, [])
+  );
+
+  // Animate scanner laser beam while live in-app scanner modal is open
+  useEffect(() => {
+    if (!scannerOpen || !isFocused) {
+      laserAnim.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(laserAnim, { toValue: 1, duration: 1300, useNativeDriver: true }),
+        Animated.timing(laserAnim, { toValue: 0, duration: 1300, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [scannerOpen, isFocused, laserAnim]);
+
   function handleSelectIdType(nextType) {
     setIdType(nextType);
     if (nextType === 'school_id') {
       setNoLicense(true);
+      setIsPortraitId(true);
     } else if (nextType === 'license') {
       setNoLicense(false);
+      setIsPortraitId(false);
+    } else {
+      setIsPortraitId(false);
     }
   }
 
@@ -229,6 +310,7 @@ export default function ScanLicenseScreen() {
       first_name: prof.first_name || prev.first_name || '',
       last_name: prof.last_name || prev.last_name || '',
       license_number: detectedLic || prof.license_number || prev.license_number || '',
+      phone: prof.phone || prev.phone || '',
       date_of_birth: prof.date_of_birth || prev.date_of_birth || '1995-01-01',
       address: prof.address || prev.address || 'Bongabong, Oriental Mindoro',
     }));
@@ -241,7 +323,8 @@ export default function ScanLicenseScreen() {
     setBusy(true);
     setError('');
     setMlRisk(null);
-    setStatusText(`Scanning ${activeMode.badge} & checking Bongabong TMO registry…`);
+    setScanStep(3);
+    setStatusText(`Matching ${activeMode.badge} with Bongabong TMO registry & AI ML Risk…`);
     try {
       const res = await scanLicense({
         license_number: manualLicense,
@@ -270,56 +353,207 @@ export default function ScanLicenseScreen() {
     } finally {
       setBusy(false);
       setStatusText('');
+      setScanStep(0);
     }
   }
 
-  async function processScannedIdAsset(asset) {
-    if (!asset) return;
-    setPhotoUri(asset.uri);
+  const processFrontAndBackAssets = useCallback(async (front, back = null) => {
+    if (!front) return;
+    // Immediately display the scanned Front & Back ID photos so it is NEVER blank
+    setPhotoUri(front.uri || '');
+    setBackPhotoUri(back?.uri || '');
     setResult(null);
     setError('');
     setRawText('');
     setLicenseInput('');
 
-    if (!asset.base64) {
-      setError('ID scanned. Complete the Quick Roadside Profile below to issue a citation ticket.');
+    if (!front.base64) {
+      setError('ID photos captured. Complete the Quick Roadside Profile below to issue a citation ticket.');
       setShowQuickForm(true);
       return;
     }
 
     setScanning(true);
-    setStatusText(`Scanning ${activeMode.badge} with AI OCR…`);
+    setScanStep(1);
+    setStatusText(`Step 1/3 · AI OCR reading FRONT of ${activeMode.badge}…`);
     try {
-      const extracted = await runCloudOcr(asset.base64, asset.mimeType || 'image/jpeg');
-      setRawText(extracted);
-      setStatusText('Matching scanned ID with Bongabong TMO registry…');
-      await verifyWithBackend(extracted, '');
+      let frontText = '';
+      let backText = '';
+      try {
+        frontText = await runCloudOcr(front.base64, front.mimeType || 'image/jpeg');
+      } catch (_) {}
+
+      if (back?.base64) {
+        setScanStep(2);
+        setStatusText(`Step 2/3 · AI OCR reading BACK of ${activeMode.badge}…`);
+        if (frontText) {
+          await new Promise(r => setTimeout(r, 1500));
+        }
+        try {
+          backText = await runCloudOcr(back.base64, back.mimeType || 'image/jpeg');
+        } catch (_) {}
+      }
+
+      const combinedText = `${frontText}\n${backText}`.trim();
+      if (!combinedText) {
+        throw new Error('Empty OCR result');
+      }
+
+      setRawText(combinedText);
+      setScanStep(3);
+      setStatusText('Step 3/3 · Verifying with Bongabong TMO registry…');
+      await verifyWithBackend(combinedText, '');
     } catch (e) {
-      setError('Could not auto-read text from the scanned ID. You can fill in the Quick Roadside Profile below.');
+      setError('Could not auto-read text clearly from the ID. Your scanned ID photos are saved below — fill in the Quick Roadside Profile to issue a ticket.');
       setShowQuickForm(true);
     } finally {
       setScanning(false);
       setStatusText('');
+      setScanStep(0);
     }
-  }
+  }, [activeMode.badge, idType]);
 
-  async function handleScanCamera() {
+  const cropPhotoToIdWindow = useCallback(async (photo) => {
+    if (!photo?.uri || !photo?.width || !photo?.height) return photo;
     try {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert('Scanner Permission', 'Please allow camera access so TrafficGuard can scan Driver’s Licenses, Valid IDs, and School IDs.');
-        return;
+      const photoAspect = photo.width / photo.height;
+      const screenAspect = screenW / Math.max(1, screenH);
+      let visibleW = photo.width;
+      let visibleH = photo.height;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      if (photoAspect > screenAspect) {
+        visibleH = photo.height;
+        visibleW = photo.height * screenAspect;
+        offsetX = (photo.width - visibleW) / 2;
+      } else {
+        visibleW = photo.width;
+        visibleH = photo.width / screenAspect;
+        offsetY = (photo.height - visibleH) / 2;
       }
-      const picked = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        quality: 0.65,
-        base64: true,
+
+      const cropW = Math.min(photo.width, Math.max(100, Math.round(visibleW * (idBoxWidth / Math.max(1, screenW)))));
+      const cropH = Math.min(photo.height, Math.max(60, Math.round(visibleH * (idBoxHeight / Math.max(1, screenH)))));
+      const originX = Math.max(0, Math.min(photo.width - cropW, Math.round(offsetX + (visibleW - cropW) / 2)));
+      const originY = Math.max(0, Math.min(photo.height - cropH, Math.round(offsetY + (visibleH - cropH) / 2)));
+
+      const manipulated = await ImageManipulator.manipulateAsync(
+        photo.uri,
+        [
+          { crop: { originX, originY, width: cropW, height: cropH } },
+          { resize: { width: 1000 } },
+        ],
+        { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+      );
+      return {
+        uri: manipulated.uri,
+        width: manipulated.width,
+        height: manipulated.height,
+        base64: manipulated.base64,
+        mimeType: 'image/jpeg',
+      };
+    } catch (_) {
+      return photo;
+    }
+  }, [screenW, screenH, idBoxWidth, idBoxHeight]);
+
+  const performInAppScan = useCallback(async () => {
+    if (!cameraRef.current || !cameraReady || scanning || busy || transitionBanner) return;
+    setError('');
+    setAutoCountdown(null);
+    try {
+      if (Platform.OS !== 'web') {
+        try {
+          Vibration.vibrate([0, 80, 50, 80]);
+        } catch (_) {}
+      }
+      const rawFrame = await cameraRef.current.takePictureAsync({
+        quality: 0.82,
+        base64: false,
+        skipProcessing: false,
       });
-      if (!picked.canceled && picked.assets?.[0]) {
-        await processScannedIdAsset(picked.assets[0]);
+
+      if (!rawFrame) return;
+      const scannedFrame = await cropPhotoToIdWindow(rawFrame);
+
+      if (scanSide === 'front') {
+        setFrontAsset(scannedFrame);
+        setPhotoUri(scannedFrame.uri || '');
+        setTransitionBanner('✓ FRONT CAPTURED! Flip ID to scan BACK side…');
+        setTimeout(() => {
+          setTransitionBanner('');
+          setScanSide('back');
+        }, 1200);
+      } else {
+        setBackAsset(scannedFrame);
+        setBackPhotoUri(scannedFrame.uri || '');
+        setTorchOn(false);
+        setScannerOpen(false);
+        setCameraReady(false);
+        await processFrontAndBackAssets(frontAsset, scannedFrame);
       }
     } catch (e) {
-      setError('Unable to open ID scanner on this device.');
+      setError('Could not capture ID frame cleanly. Hold steady and try again.');
+    }
+  }, [cameraReady, scanning, busy, transitionBanner, scanSide, frontAsset, cropPhotoToIdWindow, processFrontAndBackAssets]);
+
+  function handleSkipBackSide() {
+    if (!frontAsset) return;
+    setTorchOn(false);
+    setScannerOpen(false);
+    setCameraReady(false);
+    setAutoCountdown(null);
+    processFrontAndBackAssets(frontAsset, null);
+  }
+
+  // GCash-style Auto-Scan: automatically triggers scan after 2s steady aim
+  useEffect(() => {
+    if (!scannerOpen || !isFocused || !cameraReady || !autoScanEnabled || scanning || busy || transitionBanner) {
+      setAutoCountdown(null);
+      return;
+    }
+    let remaining = 2;
+    setAutoCountdown(remaining);
+    const interval = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(interval);
+        setAutoCountdown(null);
+        performInAppScan();
+      } else {
+        setAutoCountdown(remaining);
+      }
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [scannerOpen, isFocused, cameraReady, autoScanEnabled, scanning, busy, transitionBanner, scanSide, performInAppScan]);
+
+  async function handleOpenLiveScanner() {
+    setError('');
+    try {
+      let granted = cameraPermission?.granted;
+      if (!granted) {
+        const perm = await requestCameraPermission();
+        granted = perm?.granted;
+      }
+      if (!granted) {
+        Alert.alert(
+          'Scanner Permission Required',
+          'Allow TrafficGuard to access the built-in scanner to scan Front & Back of Driver’s Licenses, Valid IDs, and School IDs.'
+        );
+        return;
+      }
+      setFrontAsset(null);
+      setBackAsset(null);
+      setPhotoUri('');
+      setBackPhotoUri('');
+      setResult(null);
+      setTransitionBanner('');
+      setScanSide('front');
+      setCameraReady(false);
+      setScannerOpen(true);
+    } catch (e) {
+      setError('Unable to initialize the built-in ID scanner on this device.');
     }
   }
 
@@ -332,11 +566,13 @@ export default function ScanLicenseScreen() {
       }
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        quality: 0.65,
+        quality: 0.7,
         base64: true,
       });
       if (!picked.canceled && picked.assets?.[0]) {
-        await processScannedIdAsset(picked.assets[0]);
+        setFrontAsset(picked.assets[0]);
+        setBackAsset(null);
+        await processFrontAndBackAssets(picked.assets[0], null);
       }
     } catch (e) {
       setError('Unable to open photo library for scanning.');
@@ -399,13 +635,19 @@ export default function ScanLicenseScreen() {
   }
 
   function reset() {
+    setFrontAsset(null);
+    setBackAsset(null);
     setPhotoUri('');
+    setBackPhotoUri('');
+    setScanSide('front');
+    setTransitionBanner('');
     setLicenseInput('');
     setRawText('');
     setResult(null);
     setMlRisk(null);
     setError('');
     setStatusText('');
+    setScanStep(0);
     setShowQuickForm(false);
     setNoLicense(idType === 'school_id');
     setQuickForm(emptyQuickForm);
@@ -459,40 +701,257 @@ export default function ScanLicenseScreen() {
           <View style={styles.btnStack}>
             <TouchableOpacity
               style={[styles.primaryBtn, (scanning || busy) && { opacity: 0.65 }]}
-              onPress={handleScanCamera}
+              onPress={handleOpenLiveScanner}
               disabled={scanning || busy}
             >
               <Text style={styles.primaryBtnText}>
-                {scanning ? `Scanning ${activeMode.badge}…` : activeMode.buttonLabel}
+                {scanning
+                  ? `Scanning ${activeMode.badge}…`
+                  : `📡 Scan ${activeMode.label.replace(/^[^\s]+\s/, '')} (Front & Back)`}
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[styles.secondaryBtn, (scanning || busy) && { opacity: 0.65 }]}
-              onPress={handleScanGallery}
-              disabled={scanning || busy}
-            >
-              <Text style={styles.secondaryBtnText}>🖼️ Scan ID from Photo Library</Text>
-            </TouchableOpacity>
+            <View style={styles.scannerSubActionRow}>
+              <TouchableOpacity
+                style={styles.actionPill}
+                onPress={handleScanGallery}
+                disabled={scanning || busy}
+              >
+                <Text style={styles.actionPillText}>🖼️ Photo Library</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.amberBtn}
-              onPress={openUnlicensedQuickMode}
-              disabled={scanning || busy}
-            >
-              <Text style={styles.amberBtnText}>⚡ No License / Unregistered Driver (Quick Ticket)</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.amberBtnPill}
+                onPress={openUnlicensedQuickMode}
+                disabled={scanning || busy}
+              >
+                <Text style={styles.amberBtnText} numberOfLines={1}>
+                  ⚡ No License
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
-          {!!photoUri && (
-            <View style={styles.scannerFrameWrap}>
-              <Image source={{ uri: photoUri }} style={styles.preview} resizeMode="cover" />
-              <View style={styles.scanTagPill}>
-                <Text style={styles.scanTagText}>✓ SCANNED: {activeMode.badge}</Text>
+          {/* VISIBLE FRONT & BACK SCANNED ID PREVIEWS + LIVE SCANNING PROCESS */}
+          {(!!photoUri || !!backPhotoUri) && (
+            <View style={styles.scannedIdsSection}>
+              <View style={styles.scannedHeaderRow}>
+                <Text style={styles.scannedHeaderTitle}>
+                  {scanning || busy ? '🔄 Scanning ID Details…' : `✓ Scanned ${activeMode.badge}`}
+                </Text>
+                {!!scanStep && (
+                  <View style={styles.stepPill}>
+                    <Text style={styles.stepPillText}>Step {scanStep}/3</Text>
+                  </View>
+                )}
               </View>
+
+              <View style={styles.idPreviewGrid}>
+                {!!photoUri && (
+                  <View style={styles.idPreviewCard}>
+                    <Image
+                      source={{ uri: photoUri }}
+                      style={[styles.idPreviewImg, isPortraitId && { aspectRatio: 0.68 }]}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.idSideBadge}>
+                      <Text style={styles.idSideBadgeText}>✓ FRONT ID</Text>
+                    </View>
+                  </View>
+                )}
+
+                {!!backPhotoUri && (
+                  <View style={styles.idPreviewCard}>
+                    <Image
+                      source={{ uri: backPhotoUri }}
+                      style={[styles.idPreviewImg, isPortraitId && { aspectRatio: 0.68 }]}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.idSideBadge}>
+                      <Text style={styles.idSideBadgeText}>✓ BACK ID</Text>
+                    </View>
+                  </View>
+                )}
+              </View>
+
+              {(scanning || busy) && (
+                <View style={styles.scanProgressBox}>
+                  <ActivityIndicator size="small" color="#2563EB" />
+                  <Text style={styles.scanProgressText}>
+                    {statusText || 'AI OCR reading ID text & checking Bongabong TMO registry…'}
+                  </Text>
+                </View>
+              )}
             </View>
           )}
         </View>
+
+        {/* GCASH-STYLE FULL-SCREEN FRONT & BACK ID VERIFICATION MODAL (NO BLACK CAMERA) */}
+        <Modal
+          visible={scannerOpen && isFocused}
+          animationType="slide"
+          presentationStyle="fullScreen"
+          statusBarTranslucent
+          onRequestClose={() => {
+            setTorchOn(false);
+            setScannerOpen(false);
+            setCameraReady(false);
+          }}
+        >
+          <View style={styles.modalScannerRoot}>
+            {cameraPermission?.granted ? (
+              <CameraView
+                ref={cameraRef}
+                style={StyleSheet.absoluteFill}
+                facing="back"
+                enableTorch={torchOn}
+                autofocus="on"
+                onCameraReady={() => setCameraReady(true)}
+                onMountError={() => {
+                  setError('Built-in ID scanner preview failed to start.');
+                  setScannerOpen(false);
+                }}
+              />
+            ) : (
+              <View style={styles.modalPermFallback}>
+                <Text style={styles.permTitle}>📷 Camera Permission Needed</Text>
+                <Text style={styles.permSub}>Allow camera access to scan Front & Back of the ID.</Text>
+                <TouchableOpacity style={styles.primaryBtn} onPress={requestCameraPermission}>
+                  <Text style={styles.primaryBtnText}>Allow Camera</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* Dark Cutout Overlay around Transparent ID Frame (no overflow clipping on CameraView) */}
+            <View style={styles.modalMaskWrap} pointerEvents="box-none">
+              {/* Top Header Overlay */}
+              <View style={styles.modalTopMask}>
+                <View style={styles.modalTopBar}>
+                  <TouchableOpacity
+                    style={styles.modalCloseBtn}
+                    onPress={() => {
+                      setTorchOn(false);
+                      setScannerOpen(false);
+                      setCameraReady(false);
+                    }}
+                  >
+                    <Text style={styles.modalCloseText}>✕ Close</Text>
+                  </TouchableOpacity>
+
+                  <View style={styles.stepIndicatorPill}>
+                    <Text style={styles.stepIndicatorText}>
+                      {scanSide === 'front' ? 'STEP 1 OF 2 · FRONT' : 'STEP 2 OF 2 · BACK'}
+                    </Text>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <TouchableOpacity
+                      style={styles.modalFlashBtn}
+                      onPress={() => setIsPortraitId(prev => !prev)}
+                    >
+                      <Text style={styles.modalFlashText}>{isPortraitId ? '▯ Vertical' : '▭ Horiz'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.modalFlashBtn, torchOn && styles.modalFlashBtnActive]}
+                      onPress={() => setTorchOn(prev => !prev)}
+                    >
+                      <Text style={styles.modalFlashText}>{torchOn ? '🔦 ON' : '🔦'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <View>
+                  <Text style={styles.modalGuideTitle}>
+                    {scanSide === 'front'
+                      ? `Scan FRONT of ${activeMode.badge}`
+                      : `Flip & Scan BACK of ${activeMode.badge}`}
+                  </Text>
+                  <Text style={styles.modalGuideSub}>
+                    {transitionBanner
+                      ? transitionBanner
+                      : autoCountdown !== null
+                      ? `⚡ Auto-scanning in ${autoCountdown}s… Hold steady inside the frame`
+                      : 'Align the ID inside the center box, then tap Scan (or enable Auto-Scan)'}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Middle Row: Left Mask | Transparent ID Window | Right Mask */}
+              <View style={[styles.modalMiddleRow, { height: idBoxHeight }]} pointerEvents="none">
+                <View style={styles.modalSideMask} />
+                <View style={[styles.modalIdWindow, { width: idBoxWidth, height: idBoxHeight }]}>
+                  <View style={[styles.corner, styles.cornerTL]} />
+                  <View style={[styles.corner, styles.cornerTR]} />
+                  <View style={[styles.corner, styles.cornerBL]} />
+                  <View style={[styles.corner, styles.cornerBR]} />
+
+                  <Animated.View
+                    style={[
+                      styles.laserLine,
+                      {
+                        transform: [
+                          {
+                            translateY: laserAnim.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [10, Math.max(40, idBoxHeight - 14)],
+                            }),
+                          },
+                        ],
+                      },
+                    ]}
+                  />
+
+                  {!!transitionBanner && (
+                    <View style={styles.transitionToast}>
+                      <Text style={styles.transitionToastText}>{transitionBanner}</Text>
+                    </View>
+                  )}
+                </View>
+                <View style={styles.modalSideMask} />
+              </View>
+
+              {/* Bottom Controls Overlay */}
+              <View style={styles.modalBottomMask}>
+                {scanSide === 'back' && !!photoUri && (
+                  <View style={styles.frontThumbRow}>
+                    <Image source={{ uri: photoUri }} style={styles.frontThumbImg} resizeMode="cover" />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.frontThumbTitle}>✓ Front ID Captured</Text>
+                      <Text style={styles.frontThumbSub}>Now align the BACK side of the ID inside the frame above.</Text>
+                    </View>
+                  </View>
+                )}
+
+                <View style={styles.modalBottomActions}>
+                  <TouchableOpacity
+                    style={[styles.scannerMiniBtn, autoScanEnabled && styles.scannerMiniBtnActive]}
+                    onPress={() => setAutoScanEnabled(prev => !prev)}
+                  >
+                    <Text style={[styles.scannerMiniText, autoScanEnabled && styles.scannerMiniTextActive]}>
+                      {autoScanEnabled ? '⚡ Auto: ON' : '⚡ Auto: OFF'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.scannerTriggerBtn, (!cameraReady || !!transitionBanner) && { opacity: 0.6 }]}
+                    onPress={performInAppScan}
+                    disabled={!cameraReady || !!transitionBanner}
+                  >
+                    <Text style={styles.scannerTriggerText}>
+                      {scanSide === 'front' ? '📡 Scan Front Now' : '📡 Scan Back Now'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {scanSide === 'back' && (
+                    <TouchableOpacity style={styles.skipBackBtn} onPress={handleSkipBackSide}>
+                      <Text style={styles.skipBackText}>Skip →</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+            </View>
+          </View>
+        </Modal>
 
         {(scanning || busy) && (
           <IdScanSkeletonCard statusLabel={statusText || `AI Scanning ${activeMode.badge}…`} />
@@ -806,8 +1265,22 @@ const styles = StyleSheet.create({
   primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   secondaryBtn: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
   secondaryBtnText: { color: '#1D4ED8', fontWeight: '700', fontSize: 14 },
-  amberBtn: { backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A', borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
-  amberBtnText: { color: '#B45309', fontWeight: '700', fontSize: 13 },
+  amberBtn: {
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  amberBtnText: {
+    color: '#B45309',
+    fontWeight: '700',
+    fontSize: 13.5,
+    textAlign: 'center',
+  },
   switchRow: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FDE68A',
@@ -850,4 +1323,428 @@ const styles = StyleSheet.create({
   statusBadgeText: { fontSize: 11, fontWeight: '700', color: '#111827' },
   detailRow: { fontSize: 14, color: '#4B5563', marginBottom: 4 },
   detailVal: { fontWeight: '600', color: '#111827' },
+  liveScannerContainer: {
+    marginTop: 14,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#0F172A',
+    borderWidth: 2,
+    borderColor: '#3B82F6',
+  },
+  liveCameraBox: {
+    width: '100%',
+    height: 250,
+    position: 'relative',
+    backgroundColor: '#000',
+  },
+  scannerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scannerTopBanner: {
+    position: 'absolute',
+    top: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  scannerBannerText: {
+    color: '#60A5FA',
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  idGuideFrame: {
+    width: '84%',
+    height: 160,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  corner: {
+    position: 'absolute',
+    width: 20,
+    height: 20,
+    borderColor: '#38BDF8',
+  },
+  cornerTL: {
+    top: 0,
+    left: 0,
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
+    borderTopLeftRadius: 10,
+  },
+  cornerTR: {
+    top: 0,
+    right: 0,
+    borderTopWidth: 3,
+    borderRightWidth: 3,
+    borderTopRightRadius: 10,
+  },
+  cornerBL: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: 3,
+    borderLeftWidth: 3,
+    borderBottomLeftRadius: 10,
+  },
+  cornerBR: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
+    borderBottomRightRadius: 10,
+  },
+  laserLine: {
+    width: '100%',
+    height: 2,
+    backgroundColor: '#38BDF8',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  scannerControlsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 10,
+    backgroundColor: '#1E293B',
+    gap: 8,
+  },
+  scannerMiniBtn: {
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scannerMiniBtnActive: {
+    backgroundColor: '#10B981',
+  },
+  scannerMiniText: {
+    color: '#E2E8F0',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  scannerMiniTextActive: {
+    color: '#FFFFFF',
+  },
+  scannerTriggerBtn: {
+    flex: 1,
+    backgroundColor: '#2563EB',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  scannerTriggerText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  permRequestBox: {
+    padding: 20,
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+  },
+  permTitle: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  permSub: {
+    color: '#94A3B8',
+    fontSize: 12.5,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: 14,
+  },
+  scannerSubActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+    marginBottom: 6,
+  },
+  actionPill: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionPillText: {
+    color: '#1D4ED8',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  amberBtnPill: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scannedIdsSection: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  scannedHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  scannedHeaderTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  stepPill: {
+    backgroundColor: '#DBEAFE',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  stepPillText: {
+    color: '#1D4ED8',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  idPreviewGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  idPreviewCard: {
+    flex: 1,
+    borderRadius: 10,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: '#2563EB',
+    backgroundColor: '#0F172A',
+    position: 'relative',
+  },
+  idPreviewImg: {
+    width: '100%',
+    aspectRatio: 1.586,
+  },
+  idSideBadge: {
+    position: 'absolute',
+    bottom: 6,
+    left: 6,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  idSideBadgeText: {
+    color: '#34D399',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  scanProgressBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  scanProgressText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E3A8A',
+  },
+  modalScannerRoot: {
+    flex: 1,
+    backgroundColor: '#000',
+  },
+  modalPermFallback: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    backgroundColor: '#0F172A',
+  },
+  modalMaskWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
+    elevation: 10,
+  },
+  modalTopMask: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    paddingTop: 48,
+    paddingBottom: 16,
+    paddingHorizontal: 18,
+    justifyContent: 'space-between',
+  },
+  modalTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  modalCloseBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  modalCloseText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  stepIndicatorPill: {
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  stepIndicatorText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  modalFlashBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  modalFlashBtnActive: {
+    backgroundColor: '#F59E0B',
+  },
+  modalFlashText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  modalGuideTitle: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  modalGuideSub: {
+    color: '#93C5FD',
+    fontSize: 12.5,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  modalMiddleRow: {
+    flexDirection: 'row',
+    height: 220,
+  },
+  modalSideMask: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+  },
+  modalIdWindow: {
+    width: '88%',
+    height: 220,
+    position: 'relative',
+    backgroundColor: 'transparent',
+  },
+  transitionToast: {
+    position: 'absolute',
+    bottom: 14,
+    left: 14,
+    right: 14,
+    backgroundColor: 'rgba(16, 185, 129, 0.94)',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  transitionToastText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 12.5,
+    textAlign: 'center',
+  },
+  modalBottomMask: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.82)',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    paddingBottom: 38,
+    gap: 12,
+  },
+  frontThumbRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(30, 41, 59, 0.9)',
+    padding: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.4)',
+  },
+  frontThumbImg: {
+    width: 68,
+    height: 44,
+    borderRadius: 6,
+  },
+  frontThumbTitle: {
+    color: '#34D399',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  frontThumbSub: {
+    color: '#CBD5E1',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  modalBottomActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  skipBackBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  skipBackText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12.5,
+  },
 });

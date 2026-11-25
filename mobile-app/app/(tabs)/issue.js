@@ -583,7 +583,12 @@ export default function IssueTicketScreen() {
       style={{ flex: 1, backgroundColor: '#F3F4F6' }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        style={styles.root}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled={true}
+      >
         {/* Official Header */}
         <View style={styles.officialBanner}>
           <Image source={require('../../assets/tmo-seal.png')} style={{ width: 42, height: 34 }} resizeMode="contain" />
@@ -738,14 +743,18 @@ export default function IssueTicketScreen() {
 
         {/* 4. MULTIPLE VIOLATIONS CHECKLIST (ANNEX B & C) */}
         <View style={styles.card}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <Text style={styles.sectionHeader}>4. Violations Committed (Multi-Select) *</Text>
+          {/* Header Row: Dedicated Flex Layout with No Overlap */}
+          <View style={styles.violationHeaderRow}>
+            <View style={{ flex: 1, paddingRight: 10 }}>
+              <Text style={styles.sectionHeaderNoMargin}>4. Violations Committed *</Text>
+              <Text style={styles.violationSubtext}>Annex B & C Multi-Select Checklist</Text>
+            </View>
             <View style={styles.countBadge}>
               <Text style={styles.countBadgeText}>{computedItems.length} selected</Text>
             </View>
           </View>
           <Text style={styles.helperSub}>
-            Check all violations committed by the driver (e.g. No Helmet + No License + Improper Uniform). Fines sum up automatically.
+            Scroll inside the box below to check all violations committed by the driver. Fines sum up automatically.
           </Text>
 
           <TextInput
@@ -758,8 +767,22 @@ export default function IssueTicketScreen() {
 
           {!!errors.violations && <Text style={styles.fieldError}>{errors.violations}</Text>}
 
-          <View style={styles.violationList}>
-            {filteredViolations.map(item => {
+          {/* Dedicated Scrollable Container for all Violations */}
+          <View style={styles.violationScrollWrapper}>
+            <View style={styles.scrollIndicatorBar}>
+              <Text style={styles.scrollIndicatorText}>
+                ↕ SCROLL TO VIEW ALL VIOLATIONS ({filteredViolations.length} available)
+              </Text>
+            </View>
+            <ScrollView
+              style={styles.violationScrollBox}
+              contentContainerStyle={styles.violationList}
+              nestedScrollEnabled={true}
+              persistentScrollbar={true}
+              showsVerticalScrollIndicator={true}
+              keyboardShouldPersistTaps="handled"
+            >
+              {filteredViolations.map(item => {
               const checked = selectedViolationIds.includes(item.id);
               const displayFine = computeViolationFine(item, offenseLevel);
               return (
@@ -838,8 +861,9 @@ export default function IssueTicketScreen() {
                 />
               </View>
             )}
-          </View>
+          </ScrollView>
         </View>
+      </View>
 
         {/* 5. LOCATION, REMARKS & SUMMARY */}
         <View style={styles.card}>
@@ -987,9 +1011,63 @@ const styles = StyleSheet.create({
   chipActive: { borderColor: '#1B4FD8', backgroundColor: '#DBEAFE' },
   chipText: { fontSize: 12, fontWeight: '600', color: '#374151' },
   chipTextActive: { color: '#1E40AF', fontWeight: '700' },
-  countBadge: { backgroundColor: '#DBEAFE', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999 },
-  countBadgeText: { color: '#1D4ED8', fontSize: 11, fontWeight: '700' },
-  violationList: { gap: 8 },
+  violationHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  sectionHeaderNoMargin: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.2,
+  },
+  violationSubtext: {
+    fontSize: 11.5,
+    color: '#64748B',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  countBadge: {
+    backgroundColor: '#DBEAFE',
+    borderWidth: 1,
+    borderColor: '#93C5FD',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    flexShrink: 0,
+    alignSelf: 'center',
+  },
+  countBadgeText: { color: '#1D4ED8', fontSize: 12, fontWeight: '800' },
+  violationScrollWrapper: {
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 14,
+    backgroundColor: '#F8FAFC',
+    overflow: 'hidden',
+    marginTop: 6,
+    marginBottom: 6,
+  },
+  scrollIndicatorBar: {
+    backgroundColor: '#E2E8F0',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+  },
+  scrollIndicatorText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#334155',
+    letterSpacing: 0.4,
+  },
+  violationScrollBox: {
+    height: 350,
+    padding: 8,
+  },
+  violationList: { gap: 8, paddingBottom: 6 },
   violationItem: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     padding: 11, borderRadius: 10, borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: '#F9FAFB',

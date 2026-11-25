@@ -216,7 +216,8 @@ class SmsGatewayService
                     'simSubscriptionId' => $simSubscriptionId,
                 ];
 
-                $response = Http::timeout(12)
+                $response = Http::timeout(5)
+                    ->connectTimeout(3)
                     ->withHeaders([
                         'x-api-key' => $apiKey,
                         'Content-Type' => 'application/json',

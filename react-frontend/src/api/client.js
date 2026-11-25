@@ -29,10 +29,23 @@ client.interceptors.request.use(config => {
   return config;
 });
 
-client.interceptors.response.use(response => response, error => {
-  if ([401, 419].includes(error.response?.status)) window.dispatchEvent(new Event('session-expired'));
-  return Promise.reject(error);
-});
+client.interceptors.response.use(
+  response => response,
+  async error => {
+    const config = error.config;
+    const status = error.response?.status;
+    if (config && (!status || status === 502 || status === 503 || status === 504)) {
+      config._retryCount = config._retryCount || 0;
+      if (config._retryCount < 2) {
+        config._retryCount += 1;
+        await new Promise(resolve => setTimeout(resolve, 750 * config._retryCount));
+        return client(config);
+      }
+    }
+    if ([401, 419].includes(status)) window.dispatchEvent(new Event('session-expired'));
+    return Promise.reject(error);
+  }
+);
 
 export function errorMessage(error) {
   if (!error.response) return 'Cannot connect to TrafficGuard. Check that the API server is running.';

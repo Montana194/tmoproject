@@ -23,12 +23,8 @@ class MobileAuthController extends Controller
         }
         abort_unless($user->role === 'officer', 403, 'Mobile access is reserved for TMO officers.');
         $expiresAt = now()->addDays(7);
-        $token = DB::transaction(function () use ($user, $input, $expiresAt) {
-            // Signing in again on a named device replaces that device's previous token.
-            User::whereKey($user->id)->lockForUpdate()->first();
-            $user->tokens()->where('name', $input['device_name'])->delete();
-            return $user->createToken($input['device_name'], ['mobile:access'], $expiresAt);
-        });
+        $user->tokens()->where('name', $input['device_name'])->delete();
+        $token = $user->createToken($input['device_name'], ['mobile:access'], $expiresAt);
 
         return response()->json(['data' => [
             'user' => $user,

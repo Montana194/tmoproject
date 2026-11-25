@@ -32,6 +32,12 @@
     "plugins": [
       "expo-router",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "TrafficGuard uses the in-app scanner to scan Driver's Licenses, Valid IDs, and School IDs."
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "cameraPermission": "TrafficGuard uses the camera to scan driver's licenses and vehicle plates.",

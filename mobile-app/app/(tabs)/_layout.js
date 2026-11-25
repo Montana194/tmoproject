@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import { Tabs, router } from 'expo-router';
 import { View, Text, TouchableOpacity, Alert, Platform, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useAuth } from '../../src/context/AuthContext';
-import { ensureSmsPermission, pollAndRelayPendingSms } from '../../src/utils/smsRelay';
 
 function TabSvgIcon({ name, color, focused }) {
   return (
@@ -63,17 +63,12 @@ function TabSvgIcon({ name, color, focused }) {
 export default function TabLayout() {
   const { signOut } = useAuth();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const isIpadPro = width >= 720;
+  const bottomInset = Math.max(insets.bottom || 0, Platform.OS === 'android' ? 10 : 8);
 
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    ensureSmsPermission().then(() => {
-      pollAndRelayPendingSms();
-    });
-    const timer = setInterval(() => {
-      pollAndRelayPendingSms();
-    }, 4000);
-    return () => clearInterval(timer);
+    // SMS reminders are automatically dispatched directly by the backend server via SmsGatewayService
   }, []);
 
   const handleHeaderSignOut = () => {
@@ -161,9 +156,9 @@ export default function TabLayout() {
           marginTop: 2,
         },
         tabBarStyle: {
-          height: isIpadPro ? 74 : 66,
+          height: (isIpadPro ? 64 : 58) + bottomInset,
           paddingTop: 6,
-          paddingBottom: isIpadPro ? 12 : 9,
+          paddingBottom: bottomInset,
           backgroundColor: '#FFFFFF',
           borderTopWidth: 1,
           borderTopColor: 'rgba(15, 23, 42, 0.08)',

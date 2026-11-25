@@ -49,7 +49,7 @@ export async function getActiveServerUrl() {
 const api = axios.create({
   baseURL: getBaseUrl(),
   headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-  timeout: 15000,
+  timeout: 20000,
 });
 
 // Attach Bearer token from storage on every request
@@ -59,6 +59,24 @@ api.interceptors.request.use(async (config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+// Auto-retry transient 502 / 503 / 504 or network hiccups on shared cloud hosting
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error.config;
+    const status = error.response?.status;
+    if (config && (!status || status === 502 || status === 503 || status === 504)) {
+      config._retryCount = config._retryCount || 0;
+      if (config._retryCount < 2) {
+        config._retryCount += 1;
+        await new Promise((resolve) => setTimeout(resolve, 750 * config._retryCount));
+        return api(config);
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 export function errorMessage(error) {
   if (!error.response) return 'Cannot connect to TrafficGuard. Check your internet connection.';
