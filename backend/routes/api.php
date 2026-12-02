@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CashierController;
 use App\Http\Controllers\DriverController;
@@ -34,16 +35,19 @@ Route::middleware('web')->group(function () {
     });
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login');
     Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+    Route::get('/auth/google/redirect', [AuthController::class, 'googleRedirect']);
+    Route::get('/auth/google/callback', [AuthController::class, 'googleCallback']);
 });
 
-Route::middleware(['auth:sanctum', 'role:admin,cashier,driver'])->group(function () {
+Route::middleware(['auth:sanctum', 'role:admin,cashier,driver,officer'])->group(function () {
     Route::get('/user', function (Request $request) {
         $user = $request->user();
-        if ($user && $user->role === 'driver') {
+        if ($user && in_array($user->role, ['driver', 'officer'], true)) {
             $user->load('driver');
         }
         return response()->json(['data' => $user]);
     });
+    Route::get('/announcements', [AnnouncementController::class, 'index']);
 });
 
 Route::middleware(['auth:sanctum', 'role:cashier'])->prefix('cashier')->group(function () {
@@ -52,7 +56,7 @@ Route::middleware(['auth:sanctum', 'role:cashier'])->prefix('cashier')->group(fu
     Route::patch('/tickets/{ticket}/status', [CashierController::class, 'updateStatus'])->whereNumber('ticket');
 });
 
-Route::middleware(['auth:sanctum', 'role:driver'])->prefix('driver-portal')->group(function () {
+Route::middleware(['auth:sanctum', 'role:driver,officer'])->prefix('driver-portal')->group(function () {
     Route::get('/overview', [DriverPortalController::class, 'overview']);
     Route::get('/tickets', [DriverPortalController::class, 'tickets']);
 });
@@ -63,6 +67,8 @@ Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
     Route::post('/license-expiry/check', [OperationsController::class, 'checkLicenseExpiries']);
     Route::get('/tickets', [TicketController::class, 'index']);
     Route::get('/notifications', [OperationsController::class, 'notifications']);
+    Route::post('/announcements', [AnnouncementController::class, 'store']);
+    Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy'])->whereNumber('announcement');
     Route::post('/notifications/send-all', [OperationsController::class, 'sendAllQueued']);
     Route::post('/notifications/{notification}/send', [OperationsController::class, 'sendNotification'])->whereNumber('notification');
     Route::get('/sms-settings', [OperationsController::class, 'getSmsSettings']);

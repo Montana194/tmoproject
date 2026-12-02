@@ -7,6 +7,7 @@ const adminLinks = [
   ['/drivers', '◉', 'Drivers'],
   ['/tickets', '▤', 'Tickets'],
   ['/history', '◎', 'Offense History'],
+  ['/announcements', '📢', 'TMO Announcements'],
   ['/notifications', '✉', 'SMS Notifications'],
   ['/reports', '▥', 'Reports'],
   ['/officers', '♙', 'Staff & Officers'],
@@ -18,29 +19,30 @@ const cashierLinks = [
 ];
 
 const driverLinks = [
-  ['/driver-portal', '🪪', 'My Violations & Reminders'],
+  ['/driver-portal', '🪪', 'My Violations & Announcements'],
 ];
 
 export default function Sidebar() {
   const { user, signOut } = useAuth();
+  const isDriverPortalUser = user.role === 'driver' || user.role === 'officer';
   const links =
     user.role === 'cashier'
       ? cashierLinks
-      : user.role === 'driver'
+      : isDriverPortalUser
       ? driverLinks
       : adminLinks;
 
   const roleLabel =
     user.role === 'cashier'
       ? 'Municipal Cashier'
-      : user.role === 'driver'
-      ? 'Registered Driver'
+      : isDriverPortalUser
+      ? 'Driver / Portal User'
       : 'Administrator';
 
   const homePath =
     user.role === 'cashier'
       ? '/cashier'
-      : user.role === 'driver'
+      : isDriverPortalUser
       ? '/driver-portal'
       : '/';
 

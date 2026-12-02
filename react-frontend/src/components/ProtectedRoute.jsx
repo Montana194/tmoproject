@@ -7,6 +7,6 @@ export default function ProtectedRoute() {
   const location = useLocation();
   if (loading) return <div className="loading" role="status">Connecting to TrafficGuard…</div>;
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
-  if (!['admin', 'cashier', 'driver'].includes(user.role)) return <MobileOnlyAccess />;
+  if (!['admin', 'cashier', 'driver', 'officer'].includes(user.role)) return <MobileOnlyAccess />;
   return <Outlet />;
 }

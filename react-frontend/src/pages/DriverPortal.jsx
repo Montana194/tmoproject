@@ -26,6 +26,7 @@ export default function DriverPortal() {
   const driver = data.driver;
   const expiry = data.expiry || {};
   const summary = data.summary || {};
+  const announcements = data.announcements || [];
   const reminders = data.tmo_reminders || [];
   const characterGuide = data.character_guide || [];
   const tickets = ticketsReq.data?.data || [];
@@ -44,8 +45,8 @@ export default function DriverPortal() {
         title={driver ? `Welcome, ${driver.first_name} ${driver.last_name}` : 'Driver Account Portal'}
         subtitle={
           driver
-            ? `License / ID: ${driver.license_number} · View your violations, license expiration alerts, and TMO safety reminders.`
-            : 'View your traffic citations, license expiration reminders, and TMO road safety guidelines.'
+            ? `License / ID: ${driver.license_number || 'Not yet set'} · View TMO announcements, violations, license alerts, and safety reminders.`
+            : 'View important TMO announcements, your traffic citations, and road safety guidelines.'
         }
       />
 
@@ -77,6 +78,50 @@ export default function DriverPortal() {
             Expiry: {expiry.license_expiry_date}
           </Badge>
         )}
+      </div>
+
+      {/* IMPORTANT TMO ANNOUNCEMENTS */}
+      <div style={{ marginBottom: '22px' }}>
+        <Card
+          title="📢 Important TMO Announcements"
+          subtitle="Official advisories, road alerts, and policy updates from the Bongabong Traffic Management Office."
+        >
+          {announcements.length === 0 ? (
+            <div className="empty">No active TMO announcements at the moment.</div>
+          ) : (
+            <div style={{ display: 'grid', gap: '12px' }}>
+              {announcements.map((a) => (
+                <div
+                  key={a.id}
+                  style={{
+                    padding: '14px 16px',
+                    borderRadius: '12px',
+                    border: a.is_pinned || a.category === 'Urgent' ? '1.5px solid #f59e0b' : '1px solid #e2e8f0',
+                    background: a.is_pinned || a.category === 'Urgent' ? '#fffbeb' : '#f8fafc',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                      {a.is_pinned && <Badge tone="amber">📌 PINNED</Badge>}
+                      <Badge tone={a.category === 'Urgent' || a.category === 'Traffic Alert' ? 'amber' : a.category === 'Policy' ? 'green' : 'gray'}>
+                        {a.category || 'Advisory'}
+                      </Badge>
+                    </div>
+                    <small style={{ color: '#64748b' }}>
+                      {a.published_at ? new Date(a.published_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : ''}
+                    </small>
+                  </div>
+                  <strong style={{ display: 'block', fontSize: '1rem', color: '#0f172a', marginBottom: '4px' }}>
+                    {a.title}
+                  </strong>
+                  <p style={{ margin: 0, fontSize: '0.9rem', color: '#334155', lineHeight: 1.55 }}>
+                    {a.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
       </div>
 
       <div className="stats three" style={{ marginBottom: '22px' }}>

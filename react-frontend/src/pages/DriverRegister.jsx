@@ -1,15 +1,41 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { registerDriver } from '../api/drivers';
 import { errorMessage } from '../api/client';
-import { emptyDriver, validateDriver } from '../components/DriverForm';
 import Button from '../components/ui/Button';
 import Form, { Field } from '../components/ui/Form';
+import GoogleContinueButton, { getGoogleErrorMessage } from '../components/GoogleContinueButton';
+
+function validateRegistration(v) {
+  const e = {};
+  if (!v.first_name) e.first_name = 'First name is required.';
+  if (!v.last_name) e.last_name = 'Last name is required.';
+  if (v.license_number && !/^[A-Za-z0-9-]+$/.test(v.license_number)) {
+    e.license_number = 'Use only letters, numbers, and dashes.';
+  }
+  if (!/^(09\d{9}|\+639\d{9})$/.test(v.phone)) {
+    e.phone = 'Use a valid Philippine mobile number (09XXXXXXXXX or +639XXXXXXXXX).';
+  }
+  if (!v.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) {
+    e.email = 'Enter a valid email address.';
+  }
+  if (!v.password || v.password.length < 8) {
+    e.password = 'Password must be at least 8 characters.';
+  }
+  if (v.password !== v.password_confirmation) {
+    e.password_confirmation = 'Passwords do not match.';
+  }
+  return e;
+}
 
 export default function DriverRegister() {
+  const location = useLocation();
+  const googleError = getGoogleErrorMessage(location.search);
   const [values, setValues] = useState({
-    ...emptyDriver,
-    license_expiry_date: '',
+    first_name: '',
+    last_name: '',
+    license_number: '',
+    phone: '',
     email: '',
     password: '',
     password_confirmation: '',
@@ -22,14 +48,17 @@ export default function DriverRegister() {
   async function submit(e) {
     e.preventDefault();
     const clean = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()]));
-    const validation = validateDriver(clean);
+    const validation = validateRegistration(clean);
     setErrors(validation);
     setError('');
     if (Object.keys(validation).length) return;
 
+    const payload = { ...clean };
+    if (!payload.license_number) delete payload.license_number;
+
     setBusy(true);
     try {
-      await registerDriver(clean);
+      await registerDriver(payload);
       setSubmitted(true);
     } catch (err) {
       setError(errorMessage(err));
@@ -84,9 +113,11 @@ export default function DriverRegister() {
         ) : (
           <>
             <h2>Create driver account</h2>
-            <p className="muted">Fill out your license details below. An administrator will confirm your registration.</p>
+            <p className="muted">Fill out your basic details below or continue with Google.</p>
+
+            {(error || googleError) && <div className="error" role="alert">{error || googleError}</div>}
+
             <Form onSubmit={submit} noValidate>
-              {error && <div className="error" role="alert">{error}</div>}
               <Field
                 label="First name"
                 id="reg-first_name"
@@ -108,11 +139,10 @@ export default function DriverRegister() {
                 onChange={e => setValues({ ...values, last_name: e.target.value })}
               />
               <Field
-                label="License number"
+                label="License number (optional)"
                 id="reg-license_number"
                 type="text"
                 maxLength={50}
-                required
                 value={values.license_number}
                 error={errors.license_number}
                 onChange={e => setValues({ ...values, license_number: e.target.value })}
@@ -126,34 +156,6 @@ export default function DriverRegister() {
                 value={values.phone}
                 error={errors.phone}
                 onChange={e => setValues({ ...values, phone: e.target.value })}
-              />
-              <Field
-                label="Date of birth"
-                id="reg-date_of_birth"
-                type="date"
-                required
-                value={values.date_of_birth}
-                error={errors.date_of_birth}
-                onChange={e => setValues({ ...values, date_of_birth: e.target.value })}
-              />
-              <Field
-                label="License expiration date (for 1-month & 1-week alerts)"
-                id="reg-license_expiry_date"
-                type="date"
-                value={values.license_expiry_date}
-                error={errors.license_expiry_date}
-                onChange={e => setValues({ ...values, license_expiry_date: e.target.value })}
-              />
-              <Field
-                label="Complete address"
-                id="reg-address"
-                multiline
-                rows="2"
-                maxLength={500}
-                required
-                value={values.address}
-                error={errors.address}
-                onChange={e => setValues({ ...values, address: e.target.value })}
               />
               <Field
                 label="Email address (for portal login)"
@@ -189,6 +191,24 @@ export default function DriverRegister() {
                 {busy ? 'Creating account…' : 'Create driver account →'}
               </Button>
             </Form>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                margin: '14px 0',
+                color: '#64748b',
+                fontSize: '12px',
+              }}
+            >
+              <span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+              <span>or</span>
+              <span style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+            </div>
+
+            <GoogleContinueButton from="register" />
+
             <p className="login-help">
               <Link to="/login">← Back to sign in</Link>
             </p>

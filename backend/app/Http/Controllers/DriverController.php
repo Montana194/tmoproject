@@ -69,7 +69,8 @@ class DriverController extends Controller
     public function register(Request $request)
     {
         if (is_string($request->license_number)) {
-            $request->merge(['license_number' => strtoupper(trim($request->license_number))]);
+            $trimmedLicense = strtoupper(trim($request->license_number));
+            $request->merge(['license_number' => $trimmedLicense === '' ? null : $trimmedLicense]);
         }
         if (is_string($request->email)) {
             $request->merge(['email' => strtolower(trim($request->email))]);
@@ -78,10 +79,10 @@ class DriverController extends Controller
         $validated = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
-            'license_number' => ['required', 'string', 'max:50', 'regex:/^[A-Z0-9-]+$/', 'unique:drivers,license_number'],
+            'license_number' => ['nullable', 'string', 'max:50', 'regex:/^[A-Z0-9-]+$/', 'unique:drivers,license_number'],
             'phone' => ['required', 'string', 'regex:/^(09\d{9}|\+639\d{9})$/'],
-            'address' => ['required', 'string', 'max:500'],
-            'date_of_birth' => ['required', 'date_format:Y-m-d', 'before:today'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before:today'],
             'license_expiry_date' => ['nullable', 'date_format:Y-m-d'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
@@ -91,10 +92,10 @@ class DriverController extends Controller
             $driver = Driver::create([
                 'first_name' => $validated['first_name'],
                 'last_name' => $validated['last_name'],
-                'license_number' => $validated['license_number'],
+                'license_number' => $validated['license_number'] ?? null,
                 'phone' => $validated['phone'],
-                'address' => $validated['address'],
-                'date_of_birth' => $validated['date_of_birth'],
+                'address' => $validated['address'] ?? null,
+                'date_of_birth' => $validated['date_of_birth'] ?? null,
                 'license_expiry_date' => $validated['license_expiry_date'] ?? null,
                 'status' => 'pending',
             ]);

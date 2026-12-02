@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Driver;
+use App\Models\TmoAnnouncement;
 use App\Services\LicenseExpiryNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ class DriverPortalController extends Controller
                         'expiry_message' => 'Your user account is not yet linked to a driver profile.',
                     ],
                     'summary' => ['total_tickets' => 0, 'unpaid_tickets' => 0, 'unpaid_amount' => 0, 'paid_tickets' => 0],
+                    'announcements' => $this->latestAnnouncements(),
                     'tmo_reminders' => $this->tmoReminders(),
                     'character_guide' => $this->characterOffenseGuide(),
                 ],
@@ -45,10 +47,21 @@ class DriverPortalController extends Controller
                     'unpaid_amount' => round((float) $unpaid->sum('fine_amount'), 2),
                     'paid_tickets' => $paid->count(),
                 ],
+                'announcements' => $this->latestAnnouncements(),
                 'tmo_reminders' => $this->tmoReminders(),
                 'character_guide' => $this->characterOffenseGuide(),
             ],
         ]);
+    }
+
+    private function latestAnnouncements()
+    {
+        return TmoAnnouncement::with('author:id,name')
+            ->orderByDesc('is_pinned')
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
     }
 
     public function tickets(Request $request): JsonResponse

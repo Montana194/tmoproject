@@ -15,6 +15,7 @@ import DriverDetails from './pages/DriverDetails';
 import Officers from './pages/Officers';
 import Tickets from './pages/Tickets';
 import Notifications from './pages/Notifications';
+import Announcements from './pages/Announcements';
 import Reports from './pages/Reports';
 import MlInsights from './pages/MlInsights';
 import Settings from './pages/Settings';
@@ -22,7 +23,7 @@ import Settings from './pages/Settings';
 function HomeRedirect() {
   const { user } = useAuth();
   if (user?.role === 'cashier') return <Navigate to="/cashier" replace />;
-  if (user?.role === 'driver') return <Navigate to="/driver-portal" replace />;
+  if (user?.role === 'driver' || user?.role === 'officer') return <Navigate to="/driver-portal" replace />;
   return <Dashboard />;
 }
 
@@ -58,6 +59,7 @@ export default function App() {
               <Route index element={<HomeRedirect />} />
               <Route path="cashier" element={<CashierOnlyRoute />} />
               <Route path="driver-portal" element={<DriverPortal />} />
+              <Route path="announcements" element={<Announcements />} />
               <Route path="drivers" element={<Drivers />} />
               <Route path="drivers/:id" element={<DriverDetails />} />
               <Route path="drivers/new" element={<AddDriver />} />
