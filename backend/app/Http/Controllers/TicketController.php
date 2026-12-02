@@ -20,11 +20,12 @@ class TicketController extends Controller
         $input = $request->validate([
             'search' => 'nullable|string|max:100',
             'page' => 'nullable|integer|min:1',
+            'per_page' => 'nullable|integer|min:5|max:50',
             'status' => 'nullable|in:unpaid,paid,void',
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
         ]);
-        $query = Ticket::with(['driver', 'officer:id,name', 'notification']);
+        $query = Ticket::with(['driver', 'officer:id,name', 'processor:id,name', 'notification']);
         if ($request->user()->role === 'officer') {
             $query->where('officer_id', $request->user()->id);
         }
@@ -47,7 +48,8 @@ class TicketController extends Controller
                         ->orWhere('license_number', 'like', "%{$search}%"));
             });
         }
-        return response()->json($query->orderByDesc('issued_at')->orderByDesc('id')->paginate(15));
+        $perPage = (int) ($input['per_page'] ?? 15);
+        return response()->json($query->orderByDesc('issued_at')->orderByDesc('id')->paginate($perPage));
     }
 
     public function store(Request $request): JsonResponse
@@ -146,11 +148,16 @@ class TicketController extends Controller
             'status' => ['required', 'string', 'in:unpaid,paid'],
         ]);
 
-        $ticket->update(['status' => $input['status']]);
+        $nextStatus = $input['status'];
+        $ticket->update([
+            'status' => $nextStatus,
+            'paid_at' => $nextStatus === 'paid' ? now() : null,
+            'processed_by' => $request->user()?->id,
+        ]);
 
         return response()->json([
-            'data' => $ticket->fresh()->load(['driver', 'officer:id,name', 'notification']),
-            'message' => 'Ticket payment status updated to ' . strtoupper($input['status']) . '.',
+            'data' => $ticket->fresh()->load(['driver', 'officer:id,name', 'processor:id,name', 'notification']),
+            'message' => 'Ticket payment status updated to ' . strtoupper($nextStatus) . '.',
         ]);
     }
 }

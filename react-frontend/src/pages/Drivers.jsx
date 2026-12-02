@@ -16,12 +16,13 @@ export default function Drivers() {
   const [params, setParams] = useSearchParams();
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(15);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
   const [confirmingId, setConfirmingId] = useState(null);
   const [actionMessage, setActionMessage] = useState('');
   const search = params.get('search') || '';
-  const request = useApi('/api/drivers', { search, status, page });
+  const request = useApi('/api/drivers', { search, status, page, per_page: perPage });
 
   async function handleConfirm(driver) {
     setConfirmingId(driver.id);
@@ -176,7 +177,12 @@ export default function Drivers() {
                 },
               ]}
             />
-            <Pagination data={request.data} onPage={setPage} />
+            <Pagination
+              data={request.data}
+              onPage={setPage}
+              perPage={perPage}
+              onPerPage={(n) => { setPerPage(n); setPage(1); }}
+            />
           </>
         )}
       </Card>

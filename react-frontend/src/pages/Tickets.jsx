@@ -25,6 +25,7 @@ export default function Tickets({ history = false }) {
   const search = params.get('search') || '';
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(15);
   const [selected, setSelected] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
   const [statusMessage, setStatusMessage] = useState('');
@@ -33,6 +34,7 @@ export default function Tickets({ history = false }) {
   const request = useApi('/api/tickets', {
     search,
     page,
+    per_page: perPage,
     ...(statusFilter ? { status: statusFilter } : {}),
   });
   const overview = useApi('/api/dashboard');
@@ -98,52 +100,11 @@ export default function Tickets({ history = false }) {
     {
       key: 'status',
       label: 'Status',
-      render: t => {
-        const isPaid = t.status === 'paid';
-        const busy = updatingId === t.id;
-        return (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleStatusChange(t, 'unpaid')}
-              style={{
-                padding: '5px 12px',
-                borderRadius: '999px',
-                fontSize: '12px',
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                cursor: busy ? 'wait' : 'pointer',
-                border: !isPaid ? '1.5px solid #d97706' : '1px solid #d1d5db',
-                background: !isPaid ? '#fef3c7' : '#ffffff',
-                color: !isPaid ? '#92400e' : '#6b7280',
-              }}
-            >
-              Unpaid
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleStatusChange(t, 'paid')}
-              style={{
-                padding: '5px 12px',
-                borderRadius: '999px',
-                fontSize: '12px',
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
-                cursor: busy ? 'wait' : 'pointer',
-                border: isPaid ? '1.5px solid #059669' : '1px solid #d1d5db',
-                background: isPaid ? '#d1fae5' : '#ffffff',
-                color: isPaid ? '#065f46' : '#6b7280',
-              }}
-            >
-              ✓ Paid
-            </button>
-          </div>
-        );
-      },
+      render: t => (
+        <Badge tone={t.status === 'paid' ? 'green' : 'amber'}>
+          {t.status === 'paid' ? '✓ Paid' : '⏳ Unpaid'}
+        </Badge>
+      ),
     },
   ];
 
@@ -205,7 +166,12 @@ export default function Tickets({ history = false }) {
           {!request.loading && !request.error && (
             <>
               <List columns={columns} items={request.data?.data} empty="No tickets match your search." />
-              <Pagination data={request.data} onPage={setPage} />
+              <Pagination
+                data={request.data}
+                onPage={setPage}
+                perPage={perPage}
+                onPerPage={(n) => { setPerPage(n); setPage(1); }}
+              />
             </>
           )}
         </Card>
@@ -289,24 +255,13 @@ export default function Tickets({ history = false }) {
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
                 <Badge tone={ticket.status === 'paid' ? 'green' : 'amber'}>
-                  {ticket.status === 'paid' ? 'Paid' : 'Unpaid'}
+                  {ticket.status === 'paid' ? '✓ Paid' : '⏳ Unpaid'}
                 </Badge>
-                <Button
-                  variant={ticket.status === 'unpaid' ? 'primary' : 'secondary'}
-                  disabled={updatingId === ticket.id}
-                  onClick={() => handleStatusChange(ticket, 'unpaid')}
-                  style={{ padding: '5px 12px', fontSize: '12px' }}
-                >
-                  Unpaid
-                </Button>
-                <Button
-                  variant={ticket.status === 'paid' ? 'primary' : 'secondary'}
-                  disabled={updatingId === ticket.id}
-                  onClick={() => handleStatusChange(ticket, 'paid')}
-                  style={{ padding: '5px 12px', fontSize: '12px' }}
-                >
-                  ✓ Paid
-                </Button>
+                <span className="muted" style={{ fontSize: '12px' }}>
+                  {ticket.paid_at
+                    ? `Settled on ${new Date(ticket.paid_at).toLocaleDateString('en-PH')}${ticket.processor?.name ? ` · Processed by ${ticket.processor.name}` : ''}`
+                    : 'Payment is processed exclusively by the Cashier account.'}
+                </span>
               </div>
 
               <Button

@@ -23,14 +23,18 @@ class AuthController extends Controller
         if (!Auth::attempt($credentials)) {
             throw ValidationException::withMessages(['email' => ['The provided credentials are incorrect.']]);
         }
-        if ($request->user()->role !== 'admin') {
+        if (!in_array($request->user()->role, ['admin', 'cashier', 'driver'], true)) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
-            abort(403, 'The web portal is for administrators only. TMO officers must use the mobile app.');
+            abort(403, 'TMO officers must use the mobile app.');
         }
         $request->session()->regenerate();
-        return response()->json(['data' => $request->user()]);
+        $user = $request->user();
+        if ($user->role === 'driver') {
+            $user->load('driver');
+        }
+        return response()->json(['data' => $user]);
     }
     public function logout(Request $request)
     {

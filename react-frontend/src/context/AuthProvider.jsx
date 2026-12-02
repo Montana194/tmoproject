@@ -17,7 +17,7 @@ export default function AuthProvider({ children }) {
     }).finally(() => active && setLoading(false));
     return () => { active = false; window.removeEventListener('session-expired', expired); };
   }, []);
-  async function signIn(credentials) { const r = await auth.login(credentials); setUser(r.data.data); setError(''); }
+  async function signIn(credentials) { const r = await auth.login(credentials); setUser(r.data.data); setError(''); return r.data.data; }
   async function signOut() { await auth.logout(); setUser(null); }
   return <AuthContext.Provider value={{ user, loading, error, signIn, signOut }}>{children}</AuthContext.Provider>;
 }

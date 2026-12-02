@@ -7,7 +7,13 @@ import Button from '../components/ui/Button';
 import Form, { Field } from '../components/ui/Form';
 
 export default function DriverRegister() {
-  const [values, setValues] = useState({ ...emptyDriver });
+  const [values, setValues] = useState({
+    ...emptyDriver,
+    license_expiry_date: '',
+    email: '',
+    password: '',
+    password_confirmation: '',
+  });
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -131,6 +137,14 @@ export default function DriverRegister() {
                 onChange={e => setValues({ ...values, date_of_birth: e.target.value })}
               />
               <Field
+                label="License expiration date (for 1-month & 1-week alerts)"
+                id="reg-license_expiry_date"
+                type="date"
+                value={values.license_expiry_date}
+                error={errors.license_expiry_date}
+                onChange={e => setValues({ ...values, license_expiry_date: e.target.value })}
+              />
+              <Field
                 label="Complete address"
                 id="reg-address"
                 multiline
@@ -140,6 +154,36 @@ export default function DriverRegister() {
                 value={values.address}
                 error={errors.address}
                 onChange={e => setValues({ ...values, address: e.target.value })}
+              />
+              <Field
+                label="Email address (for portal login)"
+                id="reg-email"
+                type="email"
+                maxLength={255}
+                required
+                value={values.email}
+                error={errors.email}
+                onChange={e => setValues({ ...values, email: e.target.value })}
+              />
+              <Field
+                label="Password (min. 8 characters)"
+                id="reg-password"
+                type="password"
+                maxLength={72}
+                required
+                value={values.password}
+                error={errors.password}
+                onChange={e => setValues({ ...values, password: e.target.value })}
+              />
+              <Field
+                label="Confirm password"
+                id="reg-password_confirmation"
+                type="password"
+                maxLength={72}
+                required
+                value={values.password_confirmation}
+                error={errors.password_confirmation}
+                onChange={e => setValues({ ...values, password_confirmation: e.target.value })}
               />
               <Button type="submit" className="full" disabled={busy}>
                 {busy ? 'Creating account…' : 'Create driver account →'}

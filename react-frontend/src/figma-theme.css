@@ -1682,3 +1682,94 @@ h1, h2, h3, h4, .stat strong {
     display: none;
   }
 }
+
+/* Mobile Phone Responsive Override (must come after macOS desktop rules) */
+@media (max-width: 760px) {
+  html, body {
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
+  .app-shell {
+    display: block !important;
+    width: 100% !important;
+    overflow-x: hidden;
+  }
+  .sidebar {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 14px 14px 12px !important;
+  }
+  .sidebar-header-bar {
+    gap: 10px;
+    min-width: 0;
+  }
+  .sidebar .brand {
+    font-size: 17px !important;
+    min-width: 0;
+    padding-bottom: 0 !important;
+  }
+  .sidebar-admin-user {
+    max-width: 150px;
+    padding: 5px 9px !important;
+  }
+  .sidebar-admin-info {
+    min-width: 0;
+  }
+  .sidebar-admin-name {
+    max-width: 92px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .main-shell {
+    margin-left: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .topbar {
+    height: auto !important;
+    padding: 10px 14px !important;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .macos-topbar-left {
+    width: 100%;
+  }
+  .global-search {
+    max-width: 100% !important;
+    width: 100%;
+  }
+  .macos-topbar-right {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .content {
+    padding: 16px 14px 32px !important;
+    max-width: 100% !important;
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  .stat {
+    padding: 14px !important;
+    min-width: 0;
+  }
+  .stat strong {
+    font-size: 22px !important;
+  }
+  .dashboard-grid,
+  .stats.three,
+  .form-layout,
+  .ticket-layout,
+  .profile-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .panel {
+    max-width: 100%;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}

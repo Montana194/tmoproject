@@ -3,7 +3,7 @@ import { createOfficer, deleteOfficer, listOfficers, updateOfficer } from '../ap
 import { errorMessage } from '../api/client';
 import Pagination from '../components/Pagination';
 
-const emptyOfficer = { name: '', email: '', password: '', password_confirmation: '' };
+const emptyOfficer = { name: '', email: '', role: 'officer', password: '', password_confirmation: '' };
 const emptyPasswordEdit = { password: '', password_confirmation: '' };
 const fields = [
   ['name', 'Full name', 'text', 'name', 255],
@@ -256,14 +256,14 @@ export default function Officers() {
   }
 
   return <>
-    <div className="page-heading">
-      <div>
-        <div className="eyebrow">OFFICER MANAGEMENT</div>
-        <h1>TMO officers</h1>
-        <p className="muted">Create, update passwords, and manage officer accounts for the TrafficGuard mobile app.</p>
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">STAFF &amp; ACCOUNT MANAGEMENT</div>
+          <h1>Staff &amp; TMO Officers</h1>
+          <p className="muted">Create and manage TMO Officer (mobile app) and Cashier (web payment counter) accounts.</p>
+        </div>
+        {!showForm && <button className="button primary" onClick={() => { setShowForm(true); setEditingOfficer(null); setSuccess(''); }}>+ Add Staff Account</button>}
       </div>
-      {!showForm && <button className="button primary" onClick={() => { setShowForm(true); setEditingOfficer(null); setSuccess(''); }}>+ Add TMO officer</button>}
-    </div>
     {success && <div className="success" role="status">{success}</div>}
     {showForm && <form className="panel driver-form" onSubmit={submit} noValidate>
       <div className="panel-heading">
@@ -274,6 +274,18 @@ export default function Officers() {
       </div>
       {formError && <div className="error" role="alert">{formError}</div>}
       <div className="form-grid">
+        <div>
+          <label htmlFor="officer-role">Account Role</label>
+          <select
+            id="officer-role"
+            value={values.role || 'officer'}
+            disabled={busy}
+            onChange={event => setValues({ ...values, role: event.target.value })}
+          >
+            <option value="officer">TMO Enforcer (Mobile App)</option>
+            <option value="cashier">Municipal Cashier (Web Payment Terminal)</option>
+          </select>
+        </div>
         {fields.map(([key, label, type, autoComplete, maxLength]) => <div key={key}>
           <label htmlFor={`officer-${key}`}>{label}</label>
           <input
@@ -390,7 +402,13 @@ export default function Officers() {
                   <tr key={officer.id}>
                     <td><strong>{officer.name}</strong></td>
                     <td>{officer.email}</td>
-                    <td><span className="badge green">Mobile app only</span></td>
+                    <td>
+                      {officer.role === 'cashier' ? (
+                        <span className="badge amber">Cashier (Web Payment)</span>
+                      ) : (
+                        <span className="badge green">TMO Officer (Mobile App)</span>
+                      )}
+                    </td>
                     <td>{officer.created_at ? new Date(officer.created_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}</td>
                     <td>
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>

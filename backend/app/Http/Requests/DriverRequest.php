@@ -22,6 +22,7 @@ class DriverRequest extends FormRequest
             'phone' => ['required', 'string', 'regex:/^(09\d{9}|\+639\d{9})$/'],
             'address' => ['required', 'string', 'max:500'],
             'date_of_birth' => ['required', 'date_format:Y-m-d', 'before:today'],
+            'license_expiry_date' => ['nullable', 'date_format:Y-m-d'],
         ];
     }
 }

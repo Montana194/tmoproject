@@ -32,5 +32,10 @@ class DatabaseSeeder extends Seeder
         foreach ($defaultOfficers as $officer) {
             User::firstOrCreate(['email' => $officer['email']], $officer);
         }
+
+        User::firstOrCreate(
+            ['email' => 'cashier@bongabong.gov.ph'],
+            ['name' => 'TMO Municipal Cashier', 'password' => 'Cashier123!', 'role' => 'cashier']
+        );
     }
 }

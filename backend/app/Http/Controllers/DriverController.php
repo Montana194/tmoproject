@@ -2,8 +2,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Driver;
+use App\Models\User;
 use App\Http\Requests\DriverRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class DriverController extends Controller
 {
@@ -13,6 +16,7 @@ class DriverController extends Controller
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:active,inactive,pending,all'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:50'],
         ]);
 
         $query = Driver::query()->withCount('tickets');
@@ -37,12 +41,13 @@ class DriverController extends Controller
             });
         }
 
+        $perPage = (int) ($input['per_page'] ?? 15);
         $paginated = $query
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->orderBy('id')
-            ->paginate(15)
+            ->paginate($perPage)
             ->toArray();
 
         $paginated['pending_count'] = Driver::where('status', 'pending')->count();
@@ -66,6 +71,9 @@ class DriverController extends Controller
         if (is_string($request->license_number)) {
             $request->merge(['license_number' => strtoupper(trim($request->license_number))]);
         }
+        if (is_string($request->email)) {
+            $request->merge(['email' => strtolower(trim($request->email))]);
+        }
 
         $validated = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
@@ -74,13 +82,37 @@ class DriverController extends Controller
             'phone' => ['required', 'string', 'regex:/^(09\d{9}|\+639\d{9})$/'],
             'address' => ['required', 'string', 'max:500'],
             'date_of_birth' => ['required', 'date_format:Y-m-d', 'before:today'],
+            'license_expiry_date' => ['nullable', 'date_format:Y-m-d'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
         ]);
 
-        $driver = Driver::create(array_merge($validated, ['status' => 'pending']));
+        $driver = DB::transaction(function () use ($validated) {
+            $driver = Driver::create([
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'license_number' => $validated['license_number'],
+                'phone' => $validated['phone'],
+                'address' => $validated['address'],
+                'date_of_birth' => $validated['date_of_birth'],
+                'license_expiry_date' => $validated['license_expiry_date'] ?? null,
+                'status' => 'pending',
+            ]);
+
+            User::create([
+                'name' => trim("{$validated['first_name']} {$validated['last_name']}"),
+                'email' => $validated['email'],
+                'password' => $validated['password'],
+                'role' => 'driver',
+                'driver_id' => $driver->id,
+            ]);
+
+            return $driver;
+        });
 
         return response()->json([
             'data' => $driver,
-            'message' => 'Your driver account has been created and is waiting for administrator confirmation.',
+            'message' => 'Your driver account has been created! You can now sign in to view your license expiry alerts, TMO safety reminders, and violation records.',
         ], 201);
     }
 

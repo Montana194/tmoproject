@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Ticket;
 use App\Models\SmsNotification;
+use App\Services\LicenseExpiryNotificationService;
 use App\Services\SmsGatewayService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +16,7 @@ class OperationsController extends Controller
     {
         $input = $request->validate([
             'page' => 'nullable|integer|min:1',
+            'per_page' => 'nullable|integer|min:5|max:50',
             'driver_id' => 'nullable|integer',
             'status' => 'nullable|in:queued,sent,failed',
         ]);
@@ -31,7 +33,8 @@ class OperationsController extends Controller
             $query->where('status', $input['status']);
         }
 
-        $paginated = $query->latest()->paginate(15);
+        $perPage = (int) ($input['per_page'] ?? 15);
+        $paginated = $query->latest()->paginate($perPage);
 
         foreach ($paginated->items() as $item) {
             if (empty($item->recipient) && !empty($item->ticket?->driver?->phone)) {
@@ -301,5 +304,12 @@ class OperationsController extends Controller
             'drivers_today' => (clone $query)->where('issued_at', '>=', $start)->where('issued_at', '<', $end)->distinct()->count('driver_id'),
             'recent_tickets' => $query->with(['driver', 'notification'])->latest('issued_at')->limit(5)->get(),
         ]]);
+    }
+
+    public function checkLicenseExpiries(LicenseExpiryNotificationService $service): JsonResponse
+    {
+        return response()->json([
+            'data' => $service->checkAndNotify(),
+        ]);
     }
 }

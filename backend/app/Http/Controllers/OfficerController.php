@@ -15,17 +15,21 @@ class OfficerController extends Controller
     {
         $input = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
+            'role' => ['nullable', 'in:officer,cashier,all'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:5', 'max:50'],
         ]);
-        $query = User::where('role', 'officer');
+        $roleFilter = $input['role'] ?? 'all';
+        $query = User::whereIn('role', $roleFilter === 'all' ? ['officer', 'cashier'] : [$roleFilter]);
         $search = trim($input['search'] ?? '');
         if ($search !== '') {
             $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%"));
         }
 
+        $perPage = (int) ($input['per_page'] ?? 15);
         return $query->select('id', 'name', 'email', 'role', 'created_at')
-            ->orderByDesc('id')->paginate(15);
+            ->orderByDesc('id')->paginate($perPage);
     }
 
     public function store(StoreOfficerRequest $request)
@@ -35,7 +39,7 @@ class OfficerController extends Controller
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => $data['password'],
-            'role' => 'officer',
+            'role' => $data['role'] ?? 'officer',
         ]);
 
         return response()->json(['data' => $officer], 201);
@@ -43,7 +47,7 @@ class OfficerController extends Controller
 
     public function update(Request $request, User $officer)
     {
-        abort_unless($officer->role === 'officer', 404);
+        abort_unless(in_array($officer->role, ['officer', 'cashier'], true), 404);
 
         if (is_string($request->email)) {
             $request->merge(['email' => strtolower(trim($request->email))]);
@@ -66,7 +70,7 @@ class OfficerController extends Controller
 
     public function destroy(Request $request, User $officer)
     {
-        abort_unless($officer->role === 'officer', 404);
+        abort_unless(in_array($officer->role, ['officer', 'cashier'], true), 404);
 
         DB::transaction(function () use ($request, $officer) {
             $officer->tokens()->delete();

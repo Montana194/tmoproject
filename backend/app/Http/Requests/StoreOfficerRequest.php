@@ -25,7 +25,7 @@ class StoreOfficerRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')],
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed'],
-            'role' => ['prohibited'],
+            'role' => ['nullable', 'string', 'in:officer,cashier'],
         ];
     }
 }

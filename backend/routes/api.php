@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CashierController;
 use App\Http\Controllers\DriverController;
+use App\Http\Controllers\DriverPortalController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\LicenseScannerController;
 use App\Http\Controllers\MlAnalyticsController;
@@ -33,11 +35,33 @@ Route::middleware('web')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login');
     Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
 });
+
+Route::middleware(['auth:sanctum', 'role:admin,cashier,driver'])->group(function () {
+    Route::get('/user', function (Request $request) {
+        $user = $request->user();
+        if ($user && $user->role === 'driver') {
+            $user->load('driver');
+        }
+        return response()->json(['data' => $user]);
+    });
+});
+
+Route::middleware(['auth:sanctum', 'role:cashier'])->prefix('cashier')->group(function () {
+    Route::get('/summary', [CashierController::class, 'summary']);
+    Route::get('/tickets', [CashierController::class, 'tickets']);
+    Route::patch('/tickets/{ticket}/status', [CashierController::class, 'updateStatus'])->whereNumber('ticket');
+});
+
+Route::middleware(['auth:sanctum', 'role:driver'])->prefix('driver-portal')->group(function () {
+    Route::get('/overview', [DriverPortalController::class, 'overview']);
+    Route::get('/tickets', [DriverPortalController::class, 'tickets']);
+});
+
 Route::middleware(['auth:sanctum', 'role:admin'])->group(function () {
-    Route::get('/user', fn (Request $request) => response()->json(['data' => $request->user()]));
     Route::get('/dashboard', DashboardController::class);
+    Route::get('/license-expiry', [OperationsController::class, 'checkLicenseExpiries']);
+    Route::post('/license-expiry/check', [OperationsController::class, 'checkLicenseExpiries']);
     Route::get('/tickets', [TicketController::class, 'index']);
-    Route::patch('/tickets/{ticket}/status', [TicketController::class, 'updateStatus'])->whereNumber('ticket');
     Route::get('/notifications', [OperationsController::class, 'notifications']);
     Route::post('/notifications/send-all', [OperationsController::class, 'sendAllQueued']);
     Route::post('/notifications/{notification}/send', [OperationsController::class, 'sendNotification'])->whereNumber('notification');
